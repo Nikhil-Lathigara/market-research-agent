@@ -1,2 +1,2 @@
-def main() -> None:
-    print("Hello from market-research-agent!")
+﻿def main() -> None:
+    print("Market research agent project")

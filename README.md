@@ -1,225 +1,235 @@
-# Multi-Agent Market Research & Go-to-Market (GTM) Planning System
+﻿# Multi-Agent Market Research & GTM Planning System
 
 A multi-agent market research and Go-to-Market (GTM) planning system built with **CrewAI**, **Gemini**, **SerpAPI**, and **MCP (Model Context Protocol)**, managed with **UV** on Windows PowerShell.
 
----
-
 ## 1. Project Overview
 
-This system automates competitive market research, pricing analysis, SWOT/7P synthesis, and GTM strategy drafting for a given market brief. It produces structured JSON artifacts with traceable `evidence_id` references and compiles a decision-ready Markdown report (with optional Google Docs / PDF export).
+This system automates competitive market research, pricing analysis, SWOT/7P synthesis, and GTM strategy drafting for a given market brief. It produces structured JSON artifacts with traceable `evidence_id` references and compiles a decision-ready Markdown report (with optional Google Docs/PDF export). The same four-agent workflow is implemented in both **CrewAI** (Python) and **n8n** (workflow JSON) for comparison.
 
 ## 2. Problem Statement
 
-Product teams often spend days manually collecting sources, comparing competitors, and drafting GTM strategy documents—a process that is slow, error-prone, and inconsistent across research cycles. This project addresses those gaps through a four-agent automated pipeline with structural validation, evidence traceability, retry reliability, and token/cost observability.
+Product teams often spend days manually collecting sources, comparing competitors, and drafting GTM strategy documents. This process is slow, error-prone, and inconsistent. This project automates that flow with a four-agent pipeline that includes structural validation, evidence traceability, retries, and token/cost observability.
 
-## 3. System Architecture
+## 3. n8n Implementation (Run from n8n Dashboard)
 
-The pipeline executes four sequential CrewAI stages orchestrated by `run_pipeline.py`:
+### Workflow
+- Main workflow: `n8n/market_research_pipeline.json` (`Market Research - Research Agent (MCP + Gemini)`, 26 nodes)
+- Sub-workflows: `n8n/cost_tracker_workflow.json` (`CostTrackerMR001`) and `n8n/error_handler_workflow.json` (`ErrorHandlerMR01`)
+- Flow: Manual Trigger -> Research Input -> Head Planner -> Parse/Validate -> Prepare Research Agent Input -> Research Agent (Gemini + MCP tools) -> Guard (`validate_url` + `fetch_webpage` required) -> Parse/Validate Research -> Analyst Agent -> Parse/Validate Analysis -> Strategy Agent -> Parse/Validate GTM -> Build Final Report -> Google Docs Create/Insert -> Export PDF -> Summary -> Notify Cost Tracker
+
+### Prerequisites
+- n8n running (Docker container `n8n`, `http://localhost:5678`)
+- MCP server running on host (port 8000)
+- n8n credentials configured:
+  - `Google Gemini(PaLM) Api account` (Gemini)
+  - `GdocsMrktRshAuth` (Google Docs OAuth2, Docs + Drive scopes)
+
+### Setup (one-time)
+1. Start the MCP server on your machine:
+```powershell
+uv run python mcp_server.py --transport streamable-http
+```
+The n8n MCP nodes call `http://host.docker.internal:8000/mcp`.
+
+2. Copy workflow/helper files into the n8n container:
+```powershell
+docker cp n8n/market_research_pipeline.json n8n:/tmp/market_research_pipeline.json
+docker cp n8n/cost_tracker_workflow.json n8n:/tmp/cost_tracker_workflow.json
+docker cp n8n/error_handler_workflow.json n8n:/tmp/error_handler_workflow.json
+docker cp n8n/cost_lib.js n8n:/home/node/.n8n/cost_lib.js
+docker cp n8n/cost_server.js n8n:/home/node/.n8n/cost_server.js
+docker cp n8n/cost_tracker.js n8n:/home/node/.n8n/cost_tracker.js
+```
+
+3. Import workflows (then run/manage from dashboard):
+```powershell
+docker exec n8n n8n import:workflow --input=/tmp/market_research_pipeline.json
+docker exec n8n n8n import:workflow --input=/tmp/cost_tracker_workflow.json
+docker exec n8n n8n import:workflow --input=/tmp/error_handler_workflow.json
+```
+
+4. Start the cost helper inside the n8n container (restart after container recreation):
+```powershell
+docker exec -d n8n sh -c "node /home/node/.n8n/cost_server.js > /home/node/.n8n/cost_server.log 2>&1 & echo \$! > /home/node/.n8n/cost_server.pid"
+docker exec n8n sh -c "wget -q -O- http://127.0.0.1:8787/health"
+```
+
+### Run from n8n Dashboard
+1. Open `http://localhost:5678`.
+2. Open **Market Research - Research Agent (MCP + Gemini)**.
+3. Confirm Gemini and Google Docs credentials are selected on the nodes.
+4. Make sure the MCP server (host) and cost helper (container) are running.
+5. Click **Execute workflow** (Manual Trigger).
+6. After a successful run, review:
+   - Google Doc link from the Docs/summary nodes
+   - Execution details in n8n Executions
+   - Cost report (cost tracker execution), or manually:
+```powershell
+docker exec n8n node /home/node/.n8n/cost_tracker.js <executionId> 0.10 0.40 1.00
+```
+
+### n8n Notes
+- The cost tracker uses a small local helper because n8n 2.x disables the Execute Command node.
+- Dashboard/manual runs are preferred; CLI runs can leave async sub-workflow executions in a running state after the CLI process exits.
+
+## 4. CrewAI System Architecture
 
 ```text
 Market Brief
-   │
-   ▼
-[1] Research Agent (main.py) ──► MCP Server (mcp_server.py: search_web, fetch_webpage, validate_url)
-   │                                  └─► outputs/research_evidence.json
-   ▼
-[2] Analyst Agent (analyst.py) ──────► outputs/analysis_report.json
-   │
-   ▼
-[3] Strategy Agent (strategy.py) ────► outputs/gtm_strategy.json
-   │
-   ▼
-[4] Head Planner Agent (head_planner.py) ─► outputs/final_market_research_report.md
-                                               ├─► quality_evaluation.py ─► outputs/quality_report.json
-                                               ├─► tools/usage_tracker.py ─► outputs/usage_report.json
-                                               └─► export_docs.py ─► Google Docs / outputs/export_report.json
+  -> Research Agent (main.py)             -> outputs/research_evidence.json
+  -> Analyst Agent (analyst.py)           -> outputs/analysis_report.json
+  -> Strategy Agent (strategy.py)         -> outputs/gtm_strategy.json
+  -> Head Planner Agent (head_planner.py) -> outputs/final_market_research_report.md
+
+MCP server (mcp_server.py): search_web, validate_url, fetch_webpage
+Quality/exports: quality_evaluation.py, tools/usage_tracker.py, export_docs.py
 ```
 
-## 4. Four Agent Responsibilities
+## 5. Agent Responsibilities
 
-1. **Research Agent (`main.py`):** Conducts web discovery via the MCP server (`SerpAPI` + webpage fetching + URL validation) and outputs `outputs/research_evidence.json` with source URLs and `evidence_id` records.
-2. **Analyst Agent (`analyst.py`):** Synthesizes competitor comparisons, pricing matrices (marking `verified`, `unverified`, or `unknown`), SWOT analysis, 4P/7P marketing mix, and market opportunities into `outputs/analysis_report.json`.
-3. **Strategy Agent (`strategy.py`):** Produces ICPs, positioning, messaging framework, channel strategy, SWOT, 7Ps, launch plan, KPIs, experiments, and risk mitigations in `outputs/gtm_strategy.json`.
-4. **Head Planner Agent (`head_planner.py`):** Consolidates all three JSON outputs into a structured, executive-ready Markdown report at `outputs/final_market_research_report.md`.
+1. **Research Agent (`main.py`):** Collects evidence via MCP tools (SerpAPI search, URL validation, webpage fetch) and writes `outputs/research_evidence.json`.
+2. **Analyst Agent (`analyst.py`):** Builds competitor/pricing/SWOT/4P-7P analysis in `outputs/analysis_report.json`.
+3. **Strategy Agent (`strategy.py`):** Builds ICP, positioning, messaging, channels, launch plan, KPIs, and risks in `outputs/gtm_strategy.json`.
+4. **Head Planner Agent (`head_planner.py`):** Consolidates all stage outputs into `outputs/final_market_research_report.md`.
 
-## 5. Technology Stack
+## 6. Technology Stack
 
 - **Language & Packaging:** Python 3.12+, `uv`
 - **Multi-Agent Framework:** CrewAI (`crewai[google-genai]`, `crewai-tools[mcp]`)
 - **LLM:** Google Gemini (`gemini/gemini-3.5-flash-lite`)
-- **Search & Scraping:** SerpAPI, `httpx`, `beautifulsoup4`
-- **Tool Protocol:** Model Context Protocol (`mcp[cli]`)
-- **UI Demo:** Streamlit (`app.py`)
-- **Testing:** `pytest`
+- **Search:** SerpAPI
+- **Validation:** Pydantic
+- **MCP:** FastMCP
+- **Web Scraping:** httpx, BeautifulSoup4
+- **UI:** Streamlit
+- **Testing:** pytest
+- **Export:** google-api-python-client, google-auth-oauthlib
+- **Orchestration (alternate):** n8n
 
-## 6. Project Folder Structure
+## 7. Project Folder Structure
 
 ```text
 market-research-agent/
-├── app.py                              # Streamlit chatbot/pipeline demo UI
-├── main.py                             # Research Agent (MCP + SerpAPI)
-├── analyst.py                          # Analyst Agent
-├── strategy.py                         # Strategy Agent
-├── head_planner.py                     # Head Planner Agent
-├── run_pipeline.py                     # Sequential orchestrator with retries & backoff
-├── mcp_server.py                       # FastMCP server (search_web, validate_url, fetch_webpage)
-├── quality_evaluation.py               # URL reachability, evidence ID & heading evaluator
-├── export_docs.py                      # Google Docs (+ optional PDF) exporter
-├── pricing_config.json                 # Configurable LLM token pricing & budget cap
-├── pyproject.toml                      # UV project dependencies
-├── progress.md                         # Milestone & status tracking
-├── prompts/                            # Agent & task YAML prompt configs
-│   ├── research.yaml
-│   ├── analyst.yaml
-│   ├── strategy.yaml
-│   └── head_planner.yaml
-├── tools/
-│   ├── search_tool.py                  # Standalone CrewAI SerpAPI tool
-│   ├── usage_tracker.py                # Token usage & estimated cost tracker
-│   └── scenario_evaluator.py           # Fixed-brief scenario & reproducibility evaluator
-├── tests/
-│   ├── test_search_tool.py
-│   ├── test_pipeline_retries.py
-│   ├── test_prompt_loader.py
-│   ├── test_usage_tracker.py
-│   ├── test_scenarios.py
-│   ├── test_export_docs.py
-│   ├── test_research_validation.py
-│   ├── test_analysis_validation.py
-│   ├── test_strategy_validation.py
-│   ├── validate_research.py
-│   ├── validate_analysis.py
-│   └── validate_strategy.py
-├── outputs/                            # Generated JSON/MD reports & evaluation artifacts
-├── logs/                               # Pipeline execution logs (pipeline.log)
-└── screenshots/                        # Streamlit demo screenshots
+â”œâ”€â”€ README.md
+â”œâ”€â”€ pyproject.toml
+â”œâ”€â”€ .env.example
+â”œâ”€â”€ pricing_config.json
+â”œâ”€â”€ run_pipeline.py                 # CrewAI orchestrator (entry point)
+â”œâ”€â”€ main.py                         # Research Agent
+â”œâ”€â”€ analyst.py                      # Analyst Agent
+â”œâ”€â”€ strategy.py                     # Strategy Agent
+â”œâ”€â”€ head_planner.py                 # Head Planner Agent
+â”œâ”€â”€ app.py                          # Streamlit demo UI
+â”œâ”€â”€ mcp_server.py                   # MCP tools: search_web, validate_url, fetch_webpage
+â”œâ”€â”€ quality_evaluation.py           # CrewAI report quality checks
+â”œâ”€â”€ export_docs.py                  # Google Docs/PDF export
+â”œâ”€â”€ prompts/                        # Agent/task YAML prompts
+â”œâ”€â”€ tools/
+â”‚   â”œâ”€â”€ prompt_loader.py
+â”‚   â”œâ”€â”€ usage_tracker.py
+â”‚   â””â”€â”€ scenario_evaluator.py
+â”œâ”€â”€ tests/                          # pytest + validators
+â”œâ”€â”€ outputs/                        # generated reports/artifacts (local)
+â”œâ”€â”€ credentials/                    # OAuth client/token (local, gitignored)
+â”œâ”€â”€ docs/
+â”‚   â”œâ”€â”€ final_market_research_report.md  # CrewAI final report (sample)
+â”‚   â””â”€â”€ n8n-vs-crewai.md
+â””â”€â”€ n8n/
+    â”œâ”€â”€ market_research_pipeline.json   # main n8n workflow (importable)
+    â”œâ”€â”€ cost_tracker_workflow.json      # cost/budget sub-workflow
+    â”œâ”€â”€ error_handler_workflow.json     # error workflow
+    â”œâ”€â”€ cost_lib.js / cost_server.js / cost_tracker.js
+    â””â”€â”€ n8n_final_report.md             # n8n final report (sample)
 ```
 
-## 7. Installation Instructions
+## 8. Installation
 
 ```powershell
-# Clone or navigate to the project directory
 cd C:\Projects\market-research-agent
-
-# Sync dependencies using UV
 uv sync
 ```
 
-## 8. Environment Variable Configuration
+Create `.env` (see `.env.example`):
 
-Create a `.env` file in the project root (never commit `.env` to version control):
-
-```env
+```text
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_MODEL=gemini/gemini-3.5-flash-lite
 SERPAPI_API_KEY=your_serpapi_api_key_here
-
-# Optional overrides
-MAX_STAGE_ATTEMPTS=2
-RETRY_BASE_DELAY=2
-PIPELINE_BUDGET_USD=1.00
 GOOGLE_OAUTH_CLIENT_SECRETS_FILE=credentials/google_oauth_client.json
 GOOGLE_OAUTH_TOKEN_FILE=credentials/google_token.json
 ```
 
-## 9. Gemini Setup
-
-1. Obtain an API key from Google AI Studio.
-2. Set `GEMINI_API_KEY` and `GEMINI_MODEL=gemini/gemini-3.5-flash-lite` in `.env`.
-
-## 10. SerpAPI Setup
-
-1. Create a SerpAPI account and copy your API key.
-2. Set `SERPAPI_API_KEY` in `.env`.
-
-## 11. MCP Setup
-
-The MCP server (`mcp_server.py`) is launched automatically over stdio by `main.py` via `MCPServerAdapter`. To test MCP tool discovery independently:
-
-```powershell
-uv run python tests\mcp_check.py
-```
-
-## 12. How to Run the Complete Pipeline
+## 9. Run (CrewAI)
 
 ```powershell
 uv run python run_pipeline.py
 ```
 
-`run_pipeline.py` runs all 4 stages sequentially with configurable retries (`MAX_STAGE_ATTEMPTS=2`, exponential backoff `RETRY_BASE_DELAY=2`), validates output freshness and JSON integrity, tracks token usage, and logs to `logs/pipeline.log`.
-
-To run quality evaluation afterwards:
+Run stages individually:
 
 ```powershell
-uv run python quality_evaluation.py
+uv run python main.py
+uv run python analyst.py
+uv run python strategy.py
+uv run python head_planner.py
 ```
 
-## 13. How to Run Automated Tests
+Quality/validation:
 
 ```powershell
+uv run python tests/validate_research.py
+uv run python tests/validate_analysis.py
+uv run python tests/validate_strategy.py
+uv run python quality_evaluation.py
+uv run python tools/scenario_evaluator.py
 uv run pytest -v
 ```
 
-To run scenario and reproducibility evaluation and generate `outputs/scenario_test_report.json`:
-
-```powershell
-uv run python -c "from tools.scenario_evaluator import evaluate_all_scenarios; print(evaluate_all_scenarios()['average_consistency_percent'])"
-```
-
-## 14. How to Launch the Chatbot
+## 10. Streamlit Demo
 
 ```powershell
 uv run streamlit run app.py
 ```
 
-Enter a custom market research brief in the sidebar, click **Run Full Pipeline**, monitor stage progress, inspect token usage/costs, and download generated outputs.
+## 11. Google Docs Export (CrewAI)
 
-## 15. Google Docs Export Setup
-
-1. In Google Cloud Console, enable the **Google Docs API** and **Google Drive API**.
-2. Create an **OAuth 2.0 Client ID** (Desktop App) and download the JSON to `credentials/google_oauth_client.json`.
-3. Run the export module:
+1. Enable Google Docs API + Google Drive API in Google Cloud.
+2. Create an OAuth Desktop client JSON and save as `credentials/google_oauth_client.json`.
+3. Run:
 
 ```powershell
 uv run python export_docs.py
 ```
 
-If credentials are missing, `export_docs.py` skips gracefully, writes setup instructions to `outputs/export_report.json`, and does not block the core pipeline.
-
-## 16. Token and Cost Tracking
-
-- Each agent records provider-reported token usage (`CrewOutput.token_usage`) via `tools/usage_tracker.py` into `outputs/usage_report.json`.
-- Estimated costs are computed from `pricing_config.json` (kept separate from agent prompts).
-- If provider usage metadata is unavailable, `usage_available` is marked `false` with `null` counts—token counts are never fabricated or estimated from runtime.
-- `run_pipeline.py` logs a warning if estimated cost exceeds `PIPELINE_BUDGET_USD` (or `budget_limit_usd` in `pricing_config.json`).
-
-## 17. Output File Descriptions
+## 12. Outputs
 
 | File | Description |
-| :--- | :--- |
-| `outputs/research_evidence.json` | Structured research questions, competitors, and cited evidence records |
-| `outputs/analysis_report.json` | Competitor comparison, pricing matrix, SWOT, 4P/7P, and opportunities |
-| `outputs/gtm_strategy.json` | ICPs, positioning, messaging, channels, launch plan, KPIs, and risks |
-| `outputs/final_market_research_report.md` | Consolidated 16-section Markdown GTM report |
-| `outputs/quality_report.json` | URL coverage, HTTP reachability, and evidence ID validation metrics |
-| `outputs/usage_report.json` | Per-agent and total token usage, estimated cost, and budget status |
-| `outputs/scenario_test_report.json` | Multi-scenario golden validation and repeat-run consistency metrics |
-| `outputs/export_report.json` | Google Docs export status, document URL, and optional PDF path |
+|---|---|
+| `outputs/research_evidence.json` | Research evidence with URLs and `evidence_id`s |
+| `outputs/analysis_report.json` | Competitor/pricing/SWOT/4P-7P analysis |
+| `outputs/gtm_strategy.json` | GTM strategy |
+| `outputs/final_market_research_report.md` | Final CrewAI report |
+| `outputs/quality_report.json` | Quality checks |
+| `outputs/usage_report.json` | Token/cost usage |
+| `outputs/scenario_test_report.json` | Scenario/consistency checks |
+| `outputs/export_report.json` | Google Docs export result |
 
-## 18. Known Limitations
+Sample final reports in repo (for review): `docs/final_market_research_report.md` and `n8n/n8n_final_report.md`.
 
-- **LLM Nondeterminism:** Repeated live runs may vary in phrasing, optional opportunities, and search result ordering even at `temperature=0.2`.
-- **URL Reachability vs. Claim Support:** Automated HTTP 200 checks confirm a URL is reachable, not that the page text supports the specific claim.
-- **Secondary Pricing:** Competitor pricing from secondary sources is marked `unverified` unless confirmed on an official primary pricing page.
-- **n8n Phase:** The n8n workflow implementation and CrewAI vs. n8n comparison are tracked as separate upcoming capstone phases.
+## 13. Known Limitations
 
-## 19. Troubleshooting
+- LLM outputs can vary between runs.
+- URL reachability does not prove a claim is fully supported by page content.
+- Secondary-source pricing should be treated as unverified unless confirmed on official pricing pages.
 
-- **`GEMINI_API_KEY is missing` / `SERPAPI_API_KEY is missing`:** Ensure `.env` exists in `C:\Projects\market-research-agent` with valid keys.
-- **Stale output error in `run_pipeline.py`:** An agent failed before writing a fresh output file; check `logs/pipeline.log` and `outputs/*_raw.txt`.
-- **CrewAI `PermissionError` on `secret.key` in restricted sandboxes:** Run `uv run pytest -v` in your normal Windows PowerShell session where `%LOCALAPPDATA%\crewai` is writable.
+## 14. Troubleshooting
 
-## 20. Evaluation Methodology
+- **Missing API keys:** check `.env` (`GEMINI_API_KEY`, `SERPAPI_API_KEY`).
+- **Stale output / stage failure:** check `logs/pipeline.log` and `outputs/*_raw.txt`.
+- **n8n MCP errors:** ensure `uv run python mcp_server.py --transport streamable-http` is running and reachable from Docker.
+- **n8n cost tracker missing:** restart cost helper in the n8n container and check `http://127.0.0.1:8787/health`.
 
-1. **Structural & Citation Validation:** `tests/validate_research.py`, `tests/validate_analysis.py`, `tests/validate_strategy.py`, and `quality_evaluation.py` verify required schemas, URL reachability, and `evidence_id` integrity.
-2. **Scenario & Reproducibility Testing:** `tools/scenario_evaluator.py` evaluates 3 fixed briefs against controlled outputs and measures normalized factual consistency (target: ≥ 80%).
+## 15. Comparison
+
+See `docs/n8n-vs-crewai.md` for the CrewAI vs n8n result comparison.
+

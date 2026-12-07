@@ -1,0 +1,48 @@
+{
+  "id": "ErrorHandlerMR01",
+  "name": "Market Research - Error Handler",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6c5b1b7d-1f4a-4e9d-8e5f-3a7b6c8d9ea5",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json || {};\nconst execution = payload.execution || {};\nconst workflow = payload.workflow || {};\nconst error = execution.error || payload.error || {};\nreturn [{ json: {\n  status: 'error',\n  workflow_name: workflow.name || null,\n  workflow_id: workflow.id || null,\n  execution_id: execution.id || null,\n  execution_url: execution.url || null,\n  failed_node: execution.lastNodeExecuted || null,\n  error_message: error.message || null,\n  error_description: error.description || null,\n  error_stack: error.stack || null,\n  timestamp: new Date().toISOString()\n} }];"
+      },
+      "id": "7d6c2c8e-2a5b-4f0e-9f6a-4b8c7d9e0fb6",
+      "name": "Format Error Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

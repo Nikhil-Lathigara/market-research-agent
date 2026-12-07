@@ -1,6 +1,7 @@
 import ipaddress
 import os
 import socket
+import argparse
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -11,7 +12,11 @@ from mcp.server.fastmcp import FastMCP
 
 load_dotenv()
 
-mcp = FastMCP("Market Research MCP Server")
+mcp = FastMCP(
+    "Market Research MCP Server",
+    host="0.0.0.0",
+    port=8000,
+)
 
 USER_AGENT = "MarketResearchBot/1.0"
 MAX_PAGE_LENGTH = 12_000
@@ -225,4 +230,23 @@ def fetch_webpage(url: str) -> dict[str, str]:
 
 
 if __name__ == "__main__":
-    mcp.run(transport="stdio")
+    parser = argparse.ArgumentParser(
+        description="Market Research MCP Server"
+    )
+
+    parser.add_argument(
+        "--transport",
+        choices=["stdio", "streamable-http"],
+        default="stdio",
+        help="MCP transport mode",
+    )
+
+    args = parser.parse_args()
+
+    print(
+        f"Starting Market Research MCP Server "
+        f"using {args.transport}",
+        flush=True,
+    )
+
+    mcp.run(transport=args.transport)

@@ -1,4 +1,4 @@
-# Market Research Agent — Project Progress
+﻿# Market Research Agent â€” Project Progress
 
 > **Purpose:** Keep the capstone aligned with its original objective: build and evaluate a multi-agent market research and go-to-market (GTM) planning system using CrewAI, n8n, and MCP. Update this file whenever a milestone is completed or the project scope changes.
 
@@ -7,10 +7,10 @@
 Build a system that researches a market, analyzes competitors and opportunities, and produces an evidence-backed GTM plan.
 
 ### Required agents
-1. **Head Planner** — coordinates the workflow and produces the final consolidated report.
-2. **Research Agent** — gathers market and competitor evidence with source URLs/citations.
-3. **Analyst Agent** — analyzes competitors, pricing, opportunities, and SWOT inputs.
-4. **Strategy Agent** — creates ICPs, positioning, messaging, channel strategy, launch plan, pricing, risks, and measurement framework.
+1. **Head Planner** â€” coordinates the workflow and produces the final consolidated report.
+2. **Research Agent** â€” gathers market and competitor evidence with source URLs/citations.
+3. **Analyst Agent** â€” analyzes competitors, pricing, opportunities, and SWOT inputs.
+4. **Strategy Agent** â€” creates ICPs, positioning, messaging, channel strategy, launch plan, pricing, risks, and measurement framework.
 
 ### Required implementation and evaluation
 - Implement the workflow using **CrewAI** and **n8n**.
@@ -36,7 +36,7 @@ Build a system that researches a market, analyzes competitors and opportunities,
 
 - **Project directory:** `C:\Projects\market-research-agent`
 - **Environment/tooling:** Windows PowerShell, UV, Python 3.12
-- **LLM:** `gemini/gemini-3.5-flash-lite` — confirmed working; retain unless there is a reason to change.
+- **LLM:** `gemini/gemini-3.5-flash-lite` â€” confirmed working; retain unless there is a reason to change.
 - **Search:** SerpAPI
 - **Framework:** CrewAI
 - **MCP:** MCP server and tool discovery have been tested.
@@ -46,33 +46,33 @@ Build a system that researches a market, analyzes competitors and opportunities,
 
 ```text
 market-research-agent/
-├── main.py
-├── analyst.py
-├── strategy.py
-├── head_planner.py
-├── run_pipeline.py
-├── mcp_server.py
-├── mcp_test.py
-├── search_test.py
-├── validate_research.py
-├── validate_analysis.py
-├── validate_strategy.py
-├── quality_evaluation.py
-├── .env
-├── pyproject.toml
-├── uv.lock
-├── tools/
-│   └── search_tool.py
-├── tests/
-│   └── validate_strategy.py
-├── logs/
-│   └── pipeline.log
-└── outputs/
-    ├── research_evidence.json
-    ├── analysis_report.json
-    ├── gtm_strategy.json
-    ├── final_market_research_report.md
-    └── quality_report.json
+â”œâ”€â”€ main.py
+â”œâ”€â”€ analyst.py
+â”œâ”€â”€ strategy.py
+â”œâ”€â”€ head_planner.py
+â”œâ”€â”€ run_pipeline.py
+â”œâ”€â”€ mcp_server.py
+â”œâ”€â”€ mcp_test.py
+â”œâ”€â”€ search_test.py
+â”œâ”€â”€ validate_research.py
+â”œâ”€â”€ validate_analysis.py
+â”œâ”€â”€ validate_strategy.py
+â”œâ”€â”€ quality_evaluation.py
+â”œâ”€â”€ .env
+â”œâ”€â”€ pyproject.toml
+â”œâ”€â”€ uv.lock
+â”œâ”€â”€ tools/
+â”‚   â””â”€â”€ search_tool.py
+â”œâ”€â”€ tests/
+â”‚   â””â”€â”€ validate_strategy.py
+â”œâ”€â”€ logs/
+â”‚   â””â”€â”€ pipeline.log
+â””â”€â”€ outputs/
+    â”œâ”€â”€ research_evidence.json
+    â”œâ”€â”€ analysis_report.json
+    â”œâ”€â”€ gtm_strategy.json
+    â”œâ”€â”€ final_market_research_report.md
+    â””â”€â”€ quality_report.json
 ```
 
 > Note: Validators have been moved/are being run from `tests/`. Ensure paths are resolved from the project root with `Path(__file__).resolve().parent.parent` when a script is inside `tests/`.
@@ -157,23 +157,23 @@ Review:
 - [ ] Ensure marketing-mix statements distinguish proposed capabilities from confirmed current product capabilities.
 - [ ] Complete final Analyst content audit after these refinements.
 - [ ] Re-run Research, Analyst, Strategy, and final report validators on the same fresh pipeline run.
-- [ ] Measure research-question coverage (target ≥90%).
-- [ ] Measure primary/high-quality source percentage (target ≥80%).
+- [ ] Measure research-question coverage (target â‰¥90%).
+- [ ] Measure primary/high-quality source percentage (target â‰¥80%).
 - [ ] Validate claim-level citation support.
-- [ ] Add repeated-run factual consistency evaluation (target ≥80%).
+- [ ] Add repeated-run factual consistency evaluation (target â‰¥80%).
 - [ ] Add unit tests with mocked search/tool responses.
 - [ ] Add scenario tests with golden/reference outputs.
-- [ ] Add human evaluation rubric and record scores (target ≥4/5).
+- [ ] Add human evaluation rubric and record scores (target â‰¥4/5).
 - [ ] Demonstrate retries and failure handling.
 - [ ] Track token/API usage or estimated cost and per-stage latency.
 - [ ] Confirm zero broken links on the final evidence set.
 - [ ] Keep total run under 15 minutes and cost within the defined cap.
 
 ### n8n implementation and comparison
-- [ ] Build the equivalent n8n workflow.
-- [ ] Export and retain the n8n workflow JSON.
-- [ ] Test the n8n workflow with the same scenarios/inputs where possible.
-- [ ] Compare CrewAI vs n8n on output quality, reliability, latency, cost, maintainability, and observability.
+- [x] Build the equivalent n8n workflow (22 nodes, 4 agents, 3 MCP tools; imported as id `J4dRZ8WJSkB1GMKX`).
+- [x] Export and retain the n8n workflow JSON (`n8n/market_research_pipeline.json`).
+- [x] Test the n8n workflow with the same live brief where possible (single live run; see caveat in Â§15).
+- [x] Compare CrewAI vs n8n on output quality, reliability, latency, cost, maintainability, and observability (`docs/n8n-vs-crewai.md`).
 
 ### Deliverables and documentation
 - [ ] Sample Google Doc export.
@@ -204,7 +204,7 @@ Review:
 **Next major phase:** finish Analyst content refinements, complete CrewAI evaluation, then implement and compare n8n
 
 
-## 10. Progress update — 2026-11-17
+## 10. Progress update â€” 2026-11-17
 
 ### Analyst Agent checkpoint
 - Updated `analyst.py` task instructions to improve SWOT classification, pricing evidence standards, and claim/evidence discipline.
@@ -225,7 +225,7 @@ Review:
 - Important upstream issue remains: `research_timestamp` and `analysis_timestamp` in the research file show `2026-03-31`, while run metadata is from November 2026. Fix timestamp generation in the Research Agent after the Analyst refinements.
 
 
-## 11. Research Agent run checkpoint — 2026-11-17
+## 11. Research Agent run checkpoint â€” 2026-11-17
 
 ### Latest run results
 - Research Agent completed successfully in 85.25 seconds.
@@ -241,7 +241,7 @@ Review:
   - Unanswered: 0
   - Invalid evidence IDs: 0
 
-### Content review findings — milestone not yet complete
+### Content review findings â€” milestone not yet complete
 - Competitor set changed from the earlier four (Hello Interview, CoPrep AI, Final Round AI, AceInterview) to two (HackerRank, AceInterview). Investigate this run-to-run inconsistency and consider using the prior competitor set as a seed list, while allowing new discoveries.
 - HackerRank may be an adjacent competitor rather than a directly comparable candidate-preparation subscription. Establish the buyer/user segment for the product and pricing plan before comparing it with candidate-focused tools.
 - HackerRank evidence E004 reports $79/month or $948 annually for AI-assisted evaluation, but the supplied retrieved text does not establish the exact plan scope or whether it is for individual candidates versus hiring teams.
@@ -253,7 +253,7 @@ Review:
 ### Next action
 Inspect `mcp_server.py` and the latest `tests/validate_research.py` output. Then refine competitor continuity, buyer-segment/pricing verification, evidence sufficiency, and independent source-quality checks before marking Research Agent quality complete.
 
-## 12. MCP server and Research Agent review — 2026-11-22
+## 12. MCP server and Research Agent review â€” 2026-11-22
 
 ### Latest standalone validator result
 - `uv run python .\\tests\\validate_research.py` passed basic structural validation.
@@ -287,7 +287,7 @@ Inspect `mcp_server.py` and the latest `tests/validate_research.py` output. Then
 ### Next action
 Apply competitor continuity instructions in `main.py` and `research_task`, rerun research, and inspect competitor coverage and evidence. Then independently audit whether each source supports its claim. Do not mark the Research Agent milestone complete based only on automated percentages.
 
-## 13. Full pipeline and stage validation — 2026-11-22
+## 13. Full pipeline and stage validation â€” 2026-11-22
 
 ### End-to-end pipeline
 - `run_pipeline.py` completed successfully.
@@ -308,7 +308,7 @@ Apply competitor continuity instructions in `main.py` and `research_task`, rerun
 - Structural validation and end-to-end execution are now passing.
 - URL reachability does not establish factual accuracy, source authority, or claim-to-source support.
 - The latest run has 8 evidence records (rather than 12 in an earlier run); current stage validators confirm the current references resolve, but repeat-run consistency still needs testing.
-- Final report has a known rupee-symbol encoding issue (`â‚¹`) and awkward phrase “clandestine interview assistance”; record these for final report polish. Do not change pricing research now.
+- Final report has a known rupee-symbol encoding issue (`Ã¢â€šÂ¹`) and awkward phrase â€œclandestine interview assistanceâ€; record these for final report polish. Do not change pricing research now.
 
 ### Next milestone
 - Build automated tests and evaluation: mock tool tests, evidence/claim validation, repeat-run consistency, and human rubric.
@@ -318,7 +318,7 @@ Apply competitor continuity instructions in `main.py` and `research_task`, rerun
 
 ---
 
-## 14. CrewAI Capstone Completion Update — 2026-11-25
+## 14. CrewAI Capstone Completion Update â€” 2026-11-25
 
 ### Requirement Status Summary
 
@@ -355,3 +355,157 @@ Apply competitor continuity instructions in `main.py` and `research_task`, rerun
 - `head_planner.py` (`record_agent_usage` + rupee symbol/wording sanitization)
 - `README.md` (full documentation)
 - `progress.md` (this update)
+
+---
+
+## 15. n8n Phase Checkpoint â€” 2026-12-05
+
+### CrewAI re-run (reference baseline)
+- Full pipeline succeeded with exit status 0 in 146.06 seconds (Research 73.94s, Analyst 16.66s, Strategy 30.38s, Head Planner 25.07s).
+- Tokens: 166,157 (prompt 147,224 / completion 18,933); estimated cost $0.022295.
+- Research validator: 3 questions, 4 competitors, 12 evidence records, 0 missing URLs, 0 broken references.
+- Analyst validator: 4 competitors, 4 pricing records, 3 opportunities, 12 evidence IDs, 0 invalid.
+- Strategy validator: 12/12 sections, 4 SWOT categories, 7P, 4 launch phases, 6 KPI stages, 9 evidence IDs, 0 errors.
+- Quality evaluator: 100% evidence URL coverage, 100% URL reachability, 0 duplicate/invalid evidence IDs, 0 missing report headings.
+- Unit tests: 45 passed (`uv run pytest -q`).
+
+### Root cause of the 2026-12-04 pipeline failure
+- Transient Gemini `503 UNAVAILABLE (high demand)` at the Analyst stage, not a code defect.
+- The retry wrapper retried the whole stage twice; a later rerun recovered.
+- Follow-up hardening: add LLM-level retry/backoff for transient 503s. Cosmetic Windows `charmap` warnings from CrewAI emoji logging remain.
+
+### n8n workflow
+- Environment: n8n `2.49.8` in Docker, reachable at `localhost:5678`.
+- Workflow already present with id `J4dRZ8WJSkB1GMKX`; full four-agent pipeline (Head Planner as planner first, then Research -> Analyst -> Strategy, final report assembled by a Code node).
+- MCP tools point to `http://host.docker.internal:8000/mcp`; HTTP MCP server was already serving on host port 8000.
+- Live execution via CLI succeeded (execution 166): 94.41 seconds, all 22 nodes ran.
+  - CLI note: the running instance holds the default task-broker port 5679; execute with `-e N8N_RUNNERS_BROKER_PORT=5680`.
+- Tokens: 70,793 (prompt 59,566 / completion 11,227); estimated cost ~$0.010447 at the same rates.
+- Research produced 5 evidence records / 4 competitors / 7 questions; Analyst 4/4/2; Strategy 4 launch phases / 6 KPIs; final report 37,590 chars.
+- All parse/validate nodes returned `schema_valid: true`. Warnings: false "missing competitor" flag for `AceInterview (MockAI)` (name mismatch) and proposed-capability review for `upi integration` / `career diagnostics`.
+- Retry settings: `retryOnFail` maxTries=5 on Research Agent, Research parser, and Strategy Agent (Planner/Analyst/GTM parser not retried). No error branch/alerting; no native cost/budget node.
+
+### Artifacts created
+- `n8n/market_research_pipeline.json` (exported, tested workflow)
+- `n8n/n8n_final_report.md`, `n8n/n8n_final_payload.json`
+- `n8n/n8n_usage_summary.json`, `n8n/n8n_validation_summary.json`
+- `docs/n8n-vs-crewai.md` (comparison)
+
+### Comparison summary
+- n8n was ~1.55x faster and ~2.1x cheaper on this run, but collected a smaller evidence base (5 vs 12 records).
+- CrewAI has stronger report structure, native cost/budget tracking, a 45-test suite, and richer observability.
+- Neither fully retries transient LLM 503s at the client level yet.
+
+### Remaining
+- n8n: add a cost/budget node, a global error branch, and retries on all agent nodes; optionally a Google Docs export node.
+- CrewAI: add LLM-level transient-error retry/backoff; fix Windows emoji logging encoding; re-authorize Google Docs OAuth (token expired/revoked).
+- Deliverables: chatbot screenshots, final project report/evaluation write-up.
+
+### Tool-usage fix â€” 2026-12-05
+- Issue: manual n8n run 167 called `search_web` 5x but never `validate_url`/`fetch_webpage`, despite all three tools being correctly connected. n8n treats agent tools as optional and the prompt only listed them.
+- Fix (workflow `zvLGowZHoKFPlKKV`):
+  1. Added a **MANDATORY MCP TOOL WORKFLOW** block to the Research Agent systemMessage (validate every candidate URL; fetch every evidence source; search-only runs are invalid).
+  2. Inserted `Guard - Require MCP Tool Use` Code node between Research Agent and its parser; it throws if `validate_url` or `fetch_webpage` was not called.
+- Re-imported the workflow and re-ran live (execution 168, success):
+  - Duration 93.73s.
+  - Tool calls: search_web 3, validate_url 7, fetch_webpage 4 (total 14); guard passed.
+  - Tokens 55,675 (prompt 43,354 / completion 12,321); estimated cost ~$0.009264.
+  - Research evidence 4 records / 4 competitors; final report 42,111 chars / 4 sources.
+- Project export `n8n/market_research_pipeline.json` now reflects the patched workflow (id `zvLGowZHoKFPlKKV`, 23 nodes).
+- Artifacts refreshed from execution 168: `n8n_final_report.md`, `n8n_final_payload.json`, `n8n_usage_summary.json`, `n8n_validation_summary.json`.
+
+---
+
+## 16. n8n Cost Tracking, Error Workflow, and Google Docs Export ï¿½ 2026-12-05
+
+### Completed
+
+| Item | Status | Evidence |
+| :--- | :--- | :--- |
+| Main n8n workflow (28 nodes) | **Complete** | `n8n/market_research_pipeline.json`, id `zvLGowZHoKFPlKKV` |
+| Cost tracker sub-workflow | **Complete** | `CostTrackerMR001`, execution 172; exact metrics for 168 and 177 |
+| Budget evaluation | **Complete** | `budget_status` / `alert` in tracker output; $1.00 limit |
+| Global error workflow | **Complete** | `ErrorHandlerMR01`; test 173 failed -> 174 succeeded with formatted alert |
+| Google Docs create/insert nodes | **Complete** | Execution 177, document `1ABa8FShdIATnneF2Gj4L9GIC7g5qYxVTAjP6oDmITiM` |
+| Docs failure-safe summary | **Complete** | `Docs Export - Summary` reports `exported` / `failed` with error text |
+| Google Docs credential | **Complete** | `GdocsMrktRshAuth` (OAuth2), project-scoped to the owner project |
+| CrewAI Google Docs exporter | **Complete** | `export_docs.py` refresh-failure fallback; document `1QxCNC0u1i9Sy2X2qknS1CY8ju_LOnvjr6liWF0g8Z7E` |
+| Regression suite | **Complete** | `uv run pytest -q` -> 45 passed |
+
+### Key implementation detail
+
+n8n 2.x disables the Execute Command node. The cost tracker therefore uses a small loopback HTTP service inside the n8n container:
+
+- `n8n/cost_lib.js` reads `/home/node/.n8n/database.sqlite` with `node:sqlite`, parses the flatted `execution_data` blob, sums provider-reported `tokenUsage` from AI-language-model runs, applies the configured rates, and writes `/home/node/.n8n/cost_log.jsonl`.
+- `n8n/cost_server.js` exposes `GET /health` and `GET /cost?id=<executionId>&in=...&out=...&budget=...` on `127.0.0.1:8787`.
+- `n8n/cost_tracker.js` is the manual CLI wrapper.
+- `CostTrackerMR001`: execute-workflow trigger -> wait 15 s -> HTTP Request (retry 5x) -> parse -> evaluate budget.
+
+### Validation runs
+
+- Execution **168** (earlier tool-fix run): 55,675 tokens, $0.009264.
+- Execution **177** (current 28-node run): **83.61 s**, tokens **61,332** (prompt 47,144 / completion 14,188), cost **$0.010390**; stages Head Planner 3,819 ms, Research 34,781 ms, Analyst 6,333 ms, Strategy 31,995 ms; report 52,290 chars, 4 sources.
+- Google Docs (n8n): `https://docs.google.com/document/d/1ABa8FShdIATnneF2Gj4L9GIC7g5qYxVTAjP6oDmITiM/edit`.
+- Google Docs (CrewAI/`export_docs.py`): `https://docs.google.com/document/d/1QxCNC0u1i9Sy2X2qknS1CY8ju_LOnvjr6liWF0g8Z7E/edit`.
+- Error handler: execution 173 (intentional failure) -> execution 174 (ErrorHandlerMR01 success), alert includes workflow, execution URL, failed node, message, stack, timestamp.
+- Cost tracker: execution 172 (TestTrackrWiring) returned the exact execution-168 report through the sub-workflow.
+
+### Caveats
+
+- `n8n execute` is a short-lived process. Because the tracker is asynchronous (`waitForSubWorkflow: false`), a CLI run can orphan the tracker execution (178 stayed `running`). The tracker logic itself is verified separately; run from the n8n UI/server for the async execution to complete.
+- The cost helper must be started after a container recreation:
+  `docker exec -d n8n sh -c 'node /home/node/.n8n/cost_server.js > /home/node/.n8n/cost_server.log 2>&1 & echo $! > /home/node/.n8n/cost_server.pid'`
+- The Google OAuth consent screen refresh token was revoked/expired. Re-consent was completed with `GOOGLE_FORCE_REAUTH=1 uv run python export_docs.py`; the n8n credential was re-imported with the fresh token. If Google is still in "Testing" mode, the refresh token may expire again; publish the OAuth app or use a service account for long-lived automation.
+- The main workflow has a Manual Trigger only, so n8n cannot "activate" it as a production workflow (activation requires a webhook/schedule/polling trigger). Manual/CLI execution works. The cost tracker has an Execute Workflow Trigger and is published.
+
+### Files added/modified
+
+- Added: `n8n/cost_lib.js`, `n8n/cost_server.js`, `n8n/cost_tracker.js`, `n8n/cost_tracker_workflow.json`, `n8n/error_handler_workflow.json`
+- Modified: `n8n/market_research_pipeline.json` (28 nodes, Docs export, cost hand-off, error workflow), `export_docs.py` (RefreshError fallback + force re-auth)
+- Refreshed: `progress.md`, `docs/n8n-vs-crewai.md`
+
+### Next
+
+- Optional: run the main workflow once from the n8n UI so the asynchronous tracker execution completes end-to-end and appears as a finished execution.
+- Optional: add retries to Planner, Analyst, and GTM parser nodes; add a webhook trigger if API invocation is required.
+- Optional: make the cost helper durable (sidecar container with the n8n data volume) so it survives n8n container recreation.
+- **UI end-to-end cost tracker:** Execution **179** (manual, 96.59 s) -> **180** (CostTrackerMR001, success). Cost: 61,290 tokens, $0.009942 (prompt 48,579 / completion 12,711), budget within limit. Docs: `https://docs.google.com/document/d/1ZzWB1f1Q2bt1gX9u1v0nqVKLcvnIs_xi2FtONVkPkBs/edit`.
+- **CLI orphaned async executions:** 177 (main success) triggered 178 (tracker, crashed after CLI exit); 175 (main error) triggered 176 (error handler, crashed after CLI exit). Both async workflows are validated by successful runs (172, 174, 180).
+- **Cost helper runtime:** `cost_server.js` runs in the n8n container on `127.0.0.1:8787`; restart it after container recreation. Manual fallback: `docker exec n8n node /home/node/.n8n/cost_tracker.js <executionId> 0.10 0.40 1.00`.
+
+---
+
+## 17. Final cleanup + fresh reruns - 2026-12-07
+
+### Cleanup
+- Deleted all files under outputs/ and regenerated final artifacts only.
+- Removed leftover temp/cache items from repo root: _tmp_patch_key.py, __pycache__/, .pytest_cache/, .crewai/, logs/ (runtime dirs remain gitignored/recreatable).
+- Removed unused/redundant code paths: 	ools/search_tool.py, 	ests/test_search_tool.py, 	ests/search_check.py, 	ests/mcp_check.py; kept src/market_research_agent/__init__.py as minimal package entry.
+- n8n workflow cleanup: removed 3 dead debug nodes (Code in JavaScript, Code in JavaScript1, Code in JavaScript2) with no outgoing connections; 
+8n/market_research_pipeline.json now has 26 nodes and was re-imported into n8n.
+- Also set Research Agent maxIterations=20 (previous fresh run hit "Agent stopped due to max iterations").
+
+### CrewAI rerun (fresh)
+- Command: uv run python run_pipeline.py (outputs cleared first).
+- Result: **success** (exit 0), total 161.62s.
+- Stages: Research 94.53s, Analyst 16.03s, Strategy 29.49s, Head Planner 21.56s.
+- Usage: 181,126 tokens (prompt 160,639 / completion 20,487), estimated cost **.024259** (outputs/usage_report.json).
+- Outputs: outputs/research_evidence.json, outputs/analysis_report.json, outputs/gtm_strategy.json, outputs/final_market_research_report.md.
+- Google Docs export (CrewAI report): https://docs.google.com/document/d/1Y83OvPMvizInMvv5UL0ArRlvwIIyRB2_r2yfn1UwWK8/edit (outputs/export_report.json).
+
+### n8n rerun (fresh)
+- Workflow: zvLGowZHoKFPlKKV (26-node cleaned workflow), imported before run.
+- Result: execution **193** **success** (62.46s wall clock; 2026-12-06 20:36:33Z -> 20:37:35Z). Error-handler executions 190/192 were from earlier failed attempts during this rerun session.
+- Stage timings (ms): Head Planner 5270, Research Agent 24680, Analyst 5580, Strategy Agent 20257.
+- Cost (from 
+8n/cost_tracker.js on exec 193): 86,464 tokens (prompt 71,997 / completion 14,467), estimated cost **.012987**, budget within limit.
+- Google Doc (n8n export node): https://docs.google.com/document/d/1rrI8JmihEPcq-IWAP4zNDE8AGiw3MWDFu0O7IVn2-lI/edit
+- PDF proof (exported from that Doc): outputs/n8n_final_market_research_report.pdf.
+- Artifacts refreshed: 
+8n/n8n_final_report.md, 
+8n/n8n_usage_summary.json, 
+8n/n8n_validation_summary.json, outputs/n8n_*.
+
+### Notes
+- n8n CLI execution was run in an isolated one-shot container against the same n8n data volume because the live n8n container already owned the task broker port; after run, the main n8n container was started again and cost helper restarted on 127.0.0.1:8787.
+- Async cost-tracker subworkflow execution 194 remained unning after CLI/orchestration context; cost was validated by direct cost_tracker.js output for execution 193.

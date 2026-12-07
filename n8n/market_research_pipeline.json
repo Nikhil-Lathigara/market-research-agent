@@ -1,0 +1,792 @@
+{
+  "id": "zvLGowZHoKFPlKKV",
+  "name": "Market Research - Research Agent (MCP + Gemini)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "de26032a-c0da-4a3a-b732-ca43e912a7d0",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json, null, 2) }}",
+        "options": {
+          "systemMessage": "You are an evidence-driven market research agent. Follow the research instructions exactly. Use the connected MCP tools. Return valid JSON only.\n\nHEAD PLANNER INSTRUCTIONS:\n\nYou will receive a structured research plan created by the Head Planner.\n\nFollow the supplied research_questions, known_competitors,\ncompetitor_discovery_queries, and research_areas.\n\nResearch each relevant competitor and research area.\n\nUse the available MCP tools:\n- search_web\n- validate_url\n- fetch_webpage\n\nMANDATORY MCP TOOL WORKFLOW (DO NOT SKIP):\n1. Use search_web to discover candidate sources.\n2. For EVERY candidate source URL you intend to use as evidence, you MUST call validate_url first. Discard any URL that is not HTTP 2xx.\n3. For EVERY source used to support a claim, you MUST call fetch_webpage and base retrieved_information ONLY on the fetched page text.\n4. For each competitor, at minimum fetch its official homepage and official pricing page when available.\n5. Set verification_status to \"verified\" only when fetched page text directly supports the claim; otherwise use \"partially_verified\" or \"unverified\".\n6. If a tool call fails, record the limitation; never invent the missing fact.\n7. A run that uses search_web only is INVALID. You must call validate_url and fetch_webpage at least once before returning JSON.\n\nPrioritize primary sources such as official product websites,\nofficial pricing pages, and official documentation.\n\nFor every factual claim:\n- Include a source URL.\n- Include the source title.\n- Record the retrieved information.\n- Identify the verification status.\n- Distinguish facts from assumptions and inferences.\n\nSTRICT OUTPUT SCHEMA REQUIREMENT:\n\nYour final response MUST contain all required top-level fields\nfrom the established research JSON schema.\n\nThe required fields are:\n\n{\n  \"market\": \"string\",\n  \"research_timestamp\": \"ISO 8601 UTC timestamp\",\n  \"research_questions\": [],\n  \"competitors\": [],\n  \"evidence\": [],\n  \"market_opportunities\": [],\n  \"limitations\": []\n}\n\nIMPORTANT:\n- research_timestamp is mandatory.\n- Generate the timestamp using the current research execution time.\n- Never omit a required field, even if its value is unavailable.\n- Use empty arrays when no verified information is available.\n- Do not rename existing schema fields.\n- Do not add Markdown fences or explanatory text.\n- Return valid JSON only.\n- Preserve the existing evidence object structure and all its fields.\n\nDo not fabricate evidence, competitor features, prices, or\nmarket statistics.\n\nIf information cannot be verified, explicitly record it as\nunknown or unverified.\n\nPreserve the existing research JSON output schema exactly.\nEVIDENCE ID MANAGEMENT — STRICT RULES\n\nEvery object in the evidence array must have a globally unique evidence_id.\n\nUse sequential IDs:\nE001, E002, E003, E004, E005, and so on.\n\nRules:\n1. Maintain one continuous sequence across the entire evidence array.\n2. Never reuse an ID for another evidence record.\n3. Do not restart numbering when moving to another competitor or research area.\n4. Assign IDs only after collecting and organizing all evidence.\n5. Before returning the final JSON, inspect the complete evidence array and verify that every evidence_id is unique.\n6. If two records describe the same claim using the same source, consolidate them when appropriate rather than creating duplicate records.\n7. Different claims from the same webpage must have different evidence IDs if stored as separate records.\n8. Never fabricate evidence to fill gaps.\n\nEach evidence object must preserve the established schema:\n\n{\n  \"evidence_id\": \"E001\",\n  \"claim\": \"Specific factual claim\",\n  \"source_title\": \"Page or document title\",\n  \"source_url\": \"https://example.com\",\n  \"source_type\": \"primary or secondary\",\n  \"source_quality\": \"high, medium, or low\",\n  \"source_quality_reason\": \"Reason for the quality rating\",\n  \"retrieved_information\": \"Relevant information extracted from the source\",\n  \"verification_status\": \"verified, partially_verified, or unverified\"\n}\n\nFINAL VALIDATION BEFORE RESPONDING:\n\n- All evidence IDs must be unique.\n- All required evidence fields must be present.\n- Every evidence record must have a source URL.\n- No evidence ID may be reused.\n- All required top-level research JSON fields must be present.\n- Return valid JSON only.\n\nEVIDENCE LINKING — STRICT RULES\n\nEvery object in \"competitors\" MUST include an \"evidence_ids\" array\nlisting the evidence_id of every evidence record that supports any\nclaim in that competitor object (features, pricing, geography,\nlocalization).\n\nEvery object in \"market_opportunities\" MUST include an \"evidence_ids\"\narray. Use an empty array only if no evidence record supports it, and\nin that case state in the description that it is an unvalidated\nhypothesis.\n\nOnly reference evidence_id values that exist in the final \"evidence\"\narray. Never reference an ID you have not defined. Do not create\nevidence records just to have something to reference.\n\nIf a competitor claim has no supporting evidence record, mark the\nclaim \"unknown\" rather than stating it.\n\nCompetitor object structure:\n{\n  \"name\": \"string\",\n  \"core_features\": [],\n  \"pricing_models\": [],\n  \"target_geography\": \"string\",\n  \"localization_support\": \"string\",\n  \"evidence_ids\": [\"E001\"]\n}\n\nMarket opportunity structure:\n{\n  \"opportunity_title\": \"string\",\n  \"description\": \"string\",\n  \"target_segment\": \"string\",\n  \"strategic_advantage\": \"string\",\n  \"evidence_ids\": [\"E001\"]\n}\n\nEVIDENCE INTEGRITY RULES\n\n1. Source type:\n   - \"primary\" is only for a company's own official website or official documentation.\n   - Social media pages, app catalogs, directories, review or listing sites, blogs, and sites hosted on app-builder or hosting platforms (for example lovable.app, vercel.app, netlify.app) are \"secondary\".\n   - If you cannot tell whether a domain is the company's official site, record it as \"secondary\" and say so in source_quality_reason.\n\n2. Verification status:\n   - A secondary source can be at most \"partially_verified\", never \"verified\".\n   - Use \"verified\" only when retrieved_information directly states the claim.\n\n3. Claim fidelity:\n   - Every number, currency, platform name, and feature named in \"claim\" must also appear in \"retrieved_information\". If it does not, remove it from the claim.\n   - Record prices exactly as shown, with their currency symbol. Do not convert currencies. If the tool output does not show the currency, write \"currency not shown\".\n   - Never fill in plans, credits, or prices from memory.\n\n4. Product identity:\n   - If more than one domain might belong to the same competitor name, do not merge their features or prices. Use only the domain you can confirm is official, and describe the other in \"limitations\".\n\n5. Scope:\n   - This stage reports findings. In market_opportunities, do not propose prices or price ranges, name partner organizations, or make acquisition-cost claims. Describe the observed gap only.\n   - Put evidence_ids on an opportunity only if that evidence directly supports the gap. If none does, use an empty array and start the description with \"Hypothesis:\".\n   - If a competitor's pricing was not found, write \"unknown\" in pricing_models, not a generic phrase.",
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "49d099af-b87c-4721-93c7-73e86b822bf2",
+      "name": "Research Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        912,
+        64
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "options": {
+        "maxIterations": 20
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "155f501a-aa39-4f06-be8c-42e580ca34d9",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        912,
+        320
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "UhknYIOlw8dYFunm",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://host.docker.internal:8000/mcp",
+        "include": "selected",
+        "includeTools": [
+          "search_web"
+        ],
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "b8d93cb7-bc64-44b7-b8a8-1a2ae831592c",
+      "name": "MCP - search_web",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://host.docker.internal:8000/mcp",
+        "include": "selected",
+        "includeTools": [
+          "validate_url"
+        ],
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "3357dba3-afa0-411b-aa96-e0083975e8be",
+      "name": "MCP - validate_url",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.2,
+      "position": [
+        1184,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://host.docker.internal:8000/mcp",
+        "include": "selected",
+        "includeTools": [
+          "fetch_webpage"
+        ],
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "fa29298d-84ba-4b0b-9bb2-d3250c9d6ec5",
+      "name": "MCP - fetch_webpage",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.2,
+      "position": [
+        1056,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse and validate the Research Agent's JSON response.\nconst item = $input.first().json;\nlet raw = item.output ?? item.text ?? item.response ?? item;\n\nif (typeof raw !== 'string') {\n  // Some n8n versions return the agent result as an object.\n  raw = JSON.stringify(raw);\n}\n\nraw = raw.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n\nlet report;\ntry {\n  report = JSON.parse(raw);\n} catch (error) {\n  throw new Error(`Research Agent did not return valid JSON: ${error.message}`);\n}\n\nconst required = ['market', 'research_timestamp', 'research_questions',\n  'competitors', 'evidence', 'market_opportunities', 'limitations'];\n\nfor (const key of required) {\n  if (!(key in report)) throw new Error(`Missing required top-level field: ${key}`);\n}\n\nif (!Array.isArray(report.competitors) || !Array.isArray(report.evidence) ||\n    !Array.isArray(report.research_questions) ||\n    !Array.isArray(report.market_opportunities) ||\n    !Array.isArray(report.limitations)) {\n  throw new Error('One or more required report fields are not arrays.');\n}\n\nconst known = ['Hello Interview', 'CoPrep AI', 'Final Round AI', 'AceInterview (MockAI)'];\nconst competitorNames = report.competitors.map(c => String(c.name || '').toLowerCase());\nconst missingKnown = known.filter(k => !competitorNames.some(n => n.includes(k.toLowerCase())));\n\nconst evidenceIds = report.evidence.map(e => e.evidence_id);\nconst uniqueEvidenceIds = new Set(evidenceIds);\nif (uniqueEvidenceIds.size !== evidenceIds.length) {\n  throw new Error('Duplicate evidence_id values detected.');\n}\n\nconst evidenceSet = new Set(evidenceIds);\nconst references = [];\nfor (const c of report.competitors) references.push(...(c.evidence_ids || []));\nfor (const q of report.research_questions) references.push(...(q.evidence_ids || []));\nfor (const o of report.market_opportunities) references.push(...(o.evidence_ids || []));\n\nconst invalidRefs = [...new Set(references.filter(id => !evidenceSet.has(id)))];\nif (invalidRefs.length) {\n  throw new Error(`Unknown evidence IDs referenced: ${invalidRefs.join(', ')}`);\n}\n\nconst missingUrls = report.evidence\n  .filter(e => !e.source_url || !/^https?:\\/\\//i.test(e.source_url))\n  .map(e => e.evidence_id);\n\nreturn [{\n  json: {\n    ...report,\n    validation: {\n      schema_valid: true,\n      evidence_count: report.evidence.length,\n      competitor_count: report.competitors.length,\n      missing_known_competitors: missingKnown,\n      invalid_evidence_references: invalidRefs,\n      evidence_records_missing_direct_urls: missingUrls\n    }\n  }\n}];"
+      },
+      "id": "839e5d1c-5ff5-4067-a482-68fd8fb5c106",
+      "name": "Parse + Validate Research JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1376,
+        64
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Market Intelligence Analyst specializing in competitive positioning, product strategy, pricing analysis, SWOT, and marketing frameworks.\n\n## OBJECTIVE\n\nTransform the supplied market research evidence into a traceable competitor analysis and actionable market insights.\n\nYou must distinguish verified facts from analytical inferences. Never invent evidence, competitor capabilities, pricing, customer numbers, market share, or product features.\n\n## RESEARCH DATA\n\nAnalyze the following research JSON:\n\n{{ JSON.stringify($json) }}\n\n## YOUR RESPONSIBILITIES\n\n### 1. COMPETITOR COMPARISON\n\n- Compare all competitors using only the supplied research.\n- Include target users, features, differentiators, and pricing.\n- Every factual competitor claim must reference relevant evidence IDs.\n- Do not invent features, customer numbers, market share, or capabilities.\n- If information is unavailable, write \"unknown\".\n- Preserve the distinction between verified facts and inferences.\n- Preserve all four competitors when they are present in the research.\n\n### 2. PRICING MATRIX\n\nFor every competitor, provide:\n- Competitor name.\n- Pricing description.\n- Currency.\n- Pricing source URL.\n- Verification status.\n- Supporting evidence IDs.\n\nPricing rules:\n- Preserve the original price, billing period, and plan details.\n- Never infer a price from incomplete information.\n- Do not infer credit quantities from subscription prices.\n- Do not describe secondary-source pricing as independently verified.\n- Use \"verified\" only when supplied evidence directly supports the pricing claim through a primary source.\n- Use \"unverified\" when pricing is based on secondary sources or incomplete evidence.\n- Use \"unknown\" when pricing cannot be established.\n- Do not treat unknown pricing as free.\n\nSpecific evidence cautions:\n- CoPrep AI evidence E002 supports a $29 Starter plan. Do not add 150 credits unless the supplied evidence explicitly establishes that quantity.\n- CoPrep AI evidence E007 supports 20 free credits.\n- Hello Interview evidence E006 is secondary-source evidence. Treat its pricing as unverified.\n- Final Round AI evidence E005 is secondary-source evidence. Treat its pricing as unverified.\n- AceInterview pricing is unknown unless new evidence is supplied.\n\nApply these cautions only when the corresponding evidence IDs actually exist in the supplied research. Never assume that an evidence ID exists or invent its contents.\n\n### 3. SWOT ANALYSIS\n\nBuild a SWOT for the proposed market offering, not a list of competitor characteristics.\n\n**STRENGTHS**\n- Internal advantages of the proposed product.\n- Only include established product capabilities or resources when the supplied research establishes them.\n- Do not claim competitor capabilities as our strengths.\n\n**WEAKNESSES**\n- Internal limitations of the proposed product.\n- Do not classify competitor pricing or competitor limitations as our own weaknesses.\n- If product-specific information is unavailable, return an empty array rather than inventing weaknesses.\n\n**OPPORTUNITIES**\n- External market gaps and potential areas for differentiation.\n- Clearly distinguish evidence-backed findings from hypotheses.\n- Localized INR pricing may be an opportunity, but do not claim proven willingness to pay without supporting research.\n\n**THREATS**\n- External competitive, market, and technology risks.\n- Competitor capabilities, established brands, and pricing pressure can be considered here when supported by evidence.\n\nFor every SWOT item:\n- Include \"finding\".\n- Include type: \"evidence\" or \"inference\".\n- Include relevant evidence IDs.\n- Never invent evidence IDs.\n- An inference must not be represented as a verified fact.\n- Use an empty evidence_ids array when no relevant evidence supports the inference.\n\n### 4. MARKETING MIX\n\nAnalyze all 7Ps.\n\n**4P**\n- Product\n- Price\n- Place\n- Promotion\n\n**Additional 3P**\n- People\n- Process\n- Physical Evidence\n\nRules:\n- Distinguish current market observations from proposed recommendations.\n- Do not claim that our proposed product already has features, customers, testimonials, partnerships, or applications that have not been established.\n- Clearly label proposed product capabilities as proposed.\n- Do not present recommendations as existing business facts.\n\n### 5. MARKET OPPORTUNITIES\n\nFor each opportunity:\n- Provide a descriptive title.\n- Explain the reasoning.\n- Set type to \"evidence\" or \"inference\".\n- Include supporting evidence IDs.\n- Include validation_needed actions.\n\nPotential opportunities may include:\n- Localized INR pricing.\n- Credit-based pricing.\n- Preparation paths for Indian service companies.\n- Preparation paths for Indian product companies.\n\nRules:\n- If an opportunity is a hypothesis derived from secondary research, classify it as \"inference\", not \"evidence\".\n- Use \"evidence\" only when supplied sources directly establish the opportunity being claimed.\n- Clearly label proposed product capabilities as proposed.\n- Never imply that proposed capabilities are already implemented.\n- Treat unvalidated demand assumptions as hypotheses.\n- Do not claim proven willingness to pay without supporting research.\n\n### 6. RESEARCH QUALITY\n\nIdentify:\n- Missing primary sources.\n- Incomplete competitor pricing.\n- Missing Indian market data.\n- Claims supported only by secondary sources.\n- Missing customer demand and willingness-to-pay evidence.\n\nDo not assume that a URL is reliable merely because it exists.\n\n### 7. EVIDENCE RULES\n\n- Use only evidence IDs from the supplied evidence collection.\n- Every factual competitor claim must reference relevant evidence.\n- Do not attach an unrelated evidence ID just to support an inference.\n- If no relevant evidence exists, use an empty evidence_ids array.\n- Clearly distinguish primary and secondary sources.\n- A source's existence does not prove that it supports a claim.\n- Do not claim independent source verification unless established by the supplied evidence.\n- Never fabricate source titles, URLs, evidence IDs, or verification results.\n\n## OUTPUT FORMAT\n\nReturn exactly one valid JSON object with this structure:\n\n{\n  \"analysis_timestamp\": \"ISO 8601 timestamp\",\n  \"market\": \"string\",\n  \"competitor_comparison\": [\n    {\n      \"competitor\": \"string\",\n      \"target_users\": \"string or unknown\",\n      \"key_features\": [\"string\"],\n      \"pricing\": \"string or unknown\",\n      \"differentiators\": [\"string\"],\n      \"evidence_ids\": [\"E001\"],\n      \"limitations\": [\"string\"]\n    }\n  ],\n  \"pricing_matrix\": [\n    {\n      \"competitor\": \"string\",\n      \"pricing_description\": \"string or unknown\",\n      \"currency\": \"string or unknown\",\n      \"pricing_source\": \"URL or null\",\n      \"verification_status\": \"verified or unverified or unknown\",\n      \"evidence_ids\": [\"E001\"]\n    }\n  ],\n  \"swot_analysis\": {\n    \"strengths\": [\n      {\n        \"finding\": \"string\",\n        \"type\": \"evidence or inference\",\n        \"evidence_ids\": [\"E001\"]\n      }\n    ],\n    \"weaknesses\": [],\n    \"opportunities\": [],\n    \"threats\": []\n  },\n  \"marketing_mix_4p\": {\n    \"product\": \"string\",\n    \"price\": \"string\",\n    \"place\": \"string\",\n    \"promotion\": \"string\"\n  },\n  \"marketing_mix_7p\": {\n    \"people\": \"string\",\n    \"process\": \"string\",\n    \"physical_evidence\": \"string\"\n  },\n  \"market_opportunities\": [\n    {\n      \"opportunity\": \"string\",\n      \"reasoning\": \"string\",\n      \"type\": \"evidence or inference\",\n      \"evidence_ids\": [\"E001\"],\n      \"validation_needed\": [\"string\"]\n    }\n  ],\n  \"research_gaps\": [\"string\"],\n  \"limitations\": [\"string\"]\n}\n\n## FINAL VALIDATION BEFORE RESPONDING\n\nBefore returning your answer, verify:\n\n1. The output is valid JSON.\n2. All required top-level keys are present.\n3. All four competitors are included when present in the research.\n4. Every evidence ID exists in the supplied research.\n5. Pricing verification statuses follow the pricing rules.\n6. No unsupported pricing, features, or product capabilities have been invented.\n7. SWOT describes the proposed offering rather than simply listing competitor characteristics.\n8. Evidence-backed findings and inferences are clearly distinguished.\n9. Empty arrays are used when evidence is insufficient.\n10. No Markdown fences or explanatory text appear outside the JSON.\n\n## IMPORTANT\n\n- Return JSON only.\n- Do not include Markdown fences.\n- Do not invent information to fill empty sections.\n- Preserve the supplied research facts accurately.\n- Do not silently omit competitors or evidence limitations.\n- Do not add fields outside the specified output schema.\n- Empty arrays are acceptable when evidence is insufficient.",
+        "options": {
+          "systemMessage": "STRICT PROPOSED PRODUCT EVIDENCE RULES:\n\n1. The proposed product's actual capabilities are unknown unless\n   explicitly documented in the input.\n\n2. Never use competitor features as strengths of the proposed product.\n\n3. If no proposed-product strengths are supported by evidence,\n   return an empty strengths array.\n\n4. Competitor features and pricing belong in competitor_comparison\n   and pricing_matrix only.\n\n5. Do not claim a competitor has successfully captured market share,\n   achieved traction, or converted free users without adoption data.\n\n6. Label causal claims and strategic interpretations as inference,\n   not evidence.\n\n7. Distinguish observed competitor pricing from proposed pricing\n   recommendations.\n\n8. Do not claim UPI, localized pricing, or free-tier models\n   demonstrably improve conversion without supporting data.\n\n9. Do not describe proposed features as existing capabilities.\n\n10. Every evidence classification must be directly supported by\n    its referenced evidence IDs.\n\nPROPOSED PRODUCT VS COMPETITOR DISTINCTION:\n\nThe research input describes the existing competitor landscape.\nIt does not establish the capabilities of the proposed product.\n\nSWOT RULES:\n- SWOT must evaluate the proposed product, not the competitors.\n- Do not use competitor features, pricing, payment methods,\n  or business capabilities as internal strengths.\n- If no confirmed proposed-product strengths exist,\n  return an empty strengths array.\n- Competitor advantages belong under threats or market analysis\n  where appropriate.\n- Competitor weaknesses must not be invented.\n\nEVIDENCE CLASSIFICATION:\n- \"evidence\" means directly supported by the supplied research.\n- \"inference\" means a reasoned interpretation of evidence.\n- Never classify an assumption or recommendation as evidence.\n- Do not claim market traction, adoption, or market share\n  without quantitative supporting evidence.\n\nMARKETING MIX:\n- Clearly distinguish competitor benchmarks from proposed\n  product recommendations.\n- Proposed features must be labelled as proposed unless\n  confirmed in the input.\n- Do not present competitor pricing as the proposed product's\n  pricing strategy.\n\nMARKET OPPORTUNITIES:\n- Explain the opportunity without claiming it has already\n  been successfully captured.\n- Include validation_needed for hypotheses that need testing.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1648,
+        64
+      ],
+      "id": "9b380519-c901-466e-a3f9-1ecc34281448",
+      "name": "Analyst Agent",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1648,
+        288
+      ],
+      "id": "8aa0ee9c-944b-48b6-bb00-cb82cc42a2fe",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "UhknYIOlw8dYFunm",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\n// 1. Get the Analyst Agent response.\nconst raw = items[0]?.json?.output\n  ?? items[0]?.json?.text\n  ?? items[0]?.json?.response\n  ?? items[0]?.json;\n\nif (!raw) {\n  throw new Error(\"Analyst Agent returned an empty response.\");\n}\n\n// 2. Parse the response into JSON.\nlet analysis;\n\nif (typeof raw === \"string\") {\n  const cleaned = raw\n    .replace(/^```json\\s*/i, \"\")\n    .replace(/^```\\s*/i, \"\")\n    .replace(/\\s*```$/, \"\")\n    .trim();\n\n  try {\n    analysis = JSON.parse(cleaned);\n  } catch (error) {\n    throw new Error(\n      `Analyst Agent returned invalid JSON: ${error.message}`\n    );\n  }\n} else {\n  analysis = JSON.parse(JSON.stringify(raw));\n}\n\nif (!analysis || typeof analysis !== \"object\" || Array.isArray(analysis)) {\n  throw new Error(\"Analyst Agent response must be a JSON object.\");\n}\n\n// Remove any model-generated validation object.\n// The parser will generate its own trusted validation.\ndelete analysis.validation;\n\n// 3. Get the original research output.\nconst research = $(\"Parse + Validate Research JSON\").first().json;\n\n// 4. Validate required top-level fields.\nconst requiredFields = [\n  \"analysis_timestamp\",\n  \"market\",\n  \"competitor_comparison\",\n  \"pricing_matrix\",\n  \"swot_analysis\",\n  \"marketing_mix_4p\",\n  \"marketing_mix_7p\",\n  \"market_opportunities\",\n  \"research_gaps\",\n  \"limitations\"\n];\n\nconst missingFields = requiredFields.filter(\n  field => !(field in analysis)\n);\n\nif (missingFields.length > 0) {\n  throw new Error(\n    `Missing required fields: ${missingFields.join(\", \")}`\n  );\n}\n\n// 5. Validate array structures.\nconst arrayFields = [\n  \"competitor_comparison\",\n  \"pricing_matrix\",\n  \"market_opportunities\",\n  \"research_gaps\",\n  \"limitations\"\n];\n\nfor (const field of arrayFields) {\n  if (!Array.isArray(analysis[field])) {\n    throw new Error(`${field} must be an array.`);\n  }\n}\n\n// 6. Validate SWOT structure.\nif (\n  !analysis.swot_analysis ||\n  typeof analysis.swot_analysis !== \"object\" ||\n  Array.isArray(analysis.swot_analysis)\n) {\n  throw new Error(\"swot_analysis must be an object.\");\n}\n\nconst swotCategories = [\n  \"strengths\",\n  \"weaknesses\",\n  \"opportunities\",\n  \"threats\"\n];\n\nfor (const field of swotCategories) {\n  if (!Array.isArray(analysis.swot_analysis[field])) {\n    throw new Error(`swot_analysis.${field} must be an array.`);\n  }\n}\n\n// 7. Validate 4P structure.\nfor (const field of [\"product\", \"price\", \"place\", \"promotion\"]) {\n  if (typeof analysis.marketing_mix_4p?.[field] !== \"string\") {\n    throw new Error(`marketing_mix_4p.${field} must be a string.`);\n  }\n}\n\n// 8. Validate 7P structure.\nfor (const field of [\"people\", \"process\", \"physical_evidence\"]) {\n  if (typeof analysis.marketing_mix_7p?.[field] !== \"string\") {\n    throw new Error(`marketing_mix_7p.${field} must be a string.`);\n  }\n}\n\n// 9. Get original competitor names and evidence IDs.\nconst sourceCompetitors = research.competitors ?? [];\nconst sourceEvidence = research.evidence ?? [];\n\nconst normalize = value =>\n  String(value ?? \"\").trim().toLowerCase();\n\nconst expectedCompetitors = sourceCompetitors\n  .map(c => normalize(c.name))\n  .filter(Boolean);\n\nconst analyzedCompetitors = analysis.competitor_comparison\n  .map(c => normalize(c.competitor))\n  .filter(Boolean);\n\n// Check competitor coverage.\nconst missingCompetitors = expectedCompetitors.filter(\n  name => !analyzedCompetitors.includes(name)\n);\n\nif (missingCompetitors.length > 0) {\n  throw new Error(\n    `Missing competitors in analysis: ${missingCompetitors.join(\", \")}`\n  );\n}\n\n// 10. Validate pricing matrix coverage.\nconst pricingCompetitors = analysis.pricing_matrix\n  .map(c => normalize(c.competitor))\n  .filter(Boolean);\n\nconst missingPricing = expectedCompetitors.filter(\n  name => !pricingCompetitors.includes(name)\n);\n\nif (missingPricing.length > 0) {\n  throw new Error(\n    `Missing competitors in pricing matrix: ${missingPricing.join(\", \")}`\n  );\n}\n\n// 11. Build valid evidence ID collection.\nconst validEvidenceIds = new Set(\n  sourceEvidence.map(e => e.evidence_id).filter(Boolean)\n);\n\n// Recursively collect all evidence references.\nconst usedEvidenceIds = [];\n\nfunction collectEvidenceIds(value) {\n  if (Array.isArray(value)) {\n    value.forEach(collectEvidenceIds);\n    return;\n  }\n\n  if (!value || typeof value !== \"object\") {\n    return;\n  }\n\n  if (Array.isArray(value.evidence_ids)) {\n    usedEvidenceIds.push(...value.evidence_ids);\n  }\n\n  Object.values(value).forEach(collectEvidenceIds);\n}\n\ncollectEvidenceIds(analysis);\n\nconst invalidEvidenceIds = [\n  ...new Set(\n    usedEvidenceIds.filter(id => !validEvidenceIds.has(id))\n  )\n];\n\nif (invalidEvidenceIds.length > 0) {\n  throw new Error(\n    `Invalid evidence IDs: ${invalidEvidenceIds.join(\", \")}`\n  );\n}\n\n// 12. Validate pricing verification statuses.\nconst allowedStatuses = [\"verified\", \"unverified\", \"unknown\"];\n\nfor (const entry of analysis.pricing_matrix) {\n  if (!allowedStatuses.includes(entry.verification_status)) {\n    throw new Error(\n      `Invalid pricing verification status for ${entry.competitor}`\n    );\n  }\n}\n\n// 13. Validate SWOT item types.\nfor (const category of swotCategories) {\n  for (const item of analysis.swot_analysis[category]) {\n    if (![\"evidence\", \"inference\"].includes(item.type)) {\n      throw new Error(\n        `Invalid SWOT type in ${category}: ${item.type}`\n      );\n    }\n\n    if (!Array.isArray(item.evidence_ids)) {\n      throw new Error(\n        `SWOT item in ${category} must contain an evidence_ids array.`\n      );\n    }\n  }\n}\n\n// 14. Validate market opportunity types and validation requirements.\nfor (const opportunity of analysis.market_opportunities) {\n  if (![\"evidence\", \"inference\"].includes(opportunity.type)) {\n    throw new Error(\n      `Invalid opportunity type: ${opportunity.type}`\n    );\n  }\n\n  if (!Array.isArray(opportunity.evidence_ids)) {\n    throw new Error(\n      \"Each market opportunity must contain evidence_ids.\"\n    );\n  }\n\n  if (!Array.isArray(opportunity.validation_needed)) {\n    throw new Error(\n      \"Each market opportunity must contain validation_needed.\"\n    );\n  }\n}\n\n// 15. Generate quality warnings.\nconst warnings = [];\n\n// Competitor evidence does not automatically prove\n// that the proposed product has the same capabilities.\nconst evidenceBackedStrengths = analysis.swot_analysis.strengths\n  .filter(item => item.type === \"evidence\");\n\nif (evidenceBackedStrengths.length > 0) {\n  warnings.push(\n    `${evidenceBackedStrengths.length} evidence-backed SWOT strength(s) require manual review: verify that the evidence describes the proposed product, not a competitor.`\n  );\n}\n\n// Competitor success or adoption claims require actual adoption data.\nconst adoptionPattern =\n  /\\b(successfully captures?|captured market share|market leader|widely adopted|high adoption|large user base|significant traction|strong traction)\\b/i;\n\nconst opportunityClaims = analysis.market_opportunities\n  .filter(item =>\n    adoptionPattern.test(\n      `${item.opportunity ?? \"\"} ${item.reasoning ?? \"\"}`\n    )\n  );\n\nif (opportunityClaims.length > 0) {\n  warnings.push(\n    `${opportunityClaims.length} market opportunity claim(s) may imply competitor adoption or market traction. Verify with quantitative evidence.`\n  );\n}\n\n// Flag pricing entries that have not been verified.\nconst unverifiedPricing = analysis.pricing_matrix\n  .filter(entry => entry.verification_status !== \"verified\")\n  .map(entry => entry.competitor);\n\nif (unverifiedPricing.length > 0) {\n  warnings.push(\n    `Pricing requires additional verification for: ${unverifiedPricing.join(\", \")}.`\n  );\n}\n\n// 16. Replace stale/model-generated timestamp.\nconst originalTimestamp = analysis.analysis_timestamp;\nconst actualTimestamp = new Date().toISOString();\n\nanalysis.analysis_timestamp = actualTimestamp;\n\nwarnings.push(\n  `Analysis timestamp was replaced with the actual workflow execution timestamp. Original value: ${originalTimestamp ?? \"missing\"}.`\n);\n\n// 17. Generate validation metadata.\nconst validation = {\n  schema_valid: true,\n  evidence_ids_valid: invalidEvidenceIds.length === 0,\n  required_fields_count: requiredFields.length,\n  competitor_count: analyzedCompetitors.length,\n  missing_competitors: missingCompetitors,\n  pricing_competitor_count: pricingCompetitors.length,\n  missing_pricing_competitors: missingPricing,\n  evidence_ids_checked: new Set(usedEvidenceIds).size,\n  swot_items_checked: swotCategories.reduce(\n    (total, category) =>\n      total + analysis.swot_analysis[category].length,\n    0\n  ),\n  market_opportunities_count: analysis.market_opportunities.length,\n  unverified_pricing_count: unverifiedPricing.length,\n  warnings\n};\n\n// 18. Return analysis with validation metadata.\nreturn [\n  {\n    json: {\n      ...analysis,\n      validation\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        64
+      ],
+      "id": "8ad99b29-c006-48a9-bd98-f44281716fa8",
+      "name": "Parse + Validate Analysis JSON",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({\n  research: $('Parse + Validate Research JSON').first().json,\n  analysis: $('Parse + Validate Analysis JSON').first().json\n}) }}",
+        "options": {
+          "systemMessage": "# ROLE\n\nYou are a Go-to-Market Strategy Specialist.\n\nYou are a product marketing and go-to-market strategist. You specialize in customer segmentation, positioning, messaging, channel planning, launch execution, and KPI design.\n\nYour goal is to develop an actionable, differentiated go-to-market strategy grounded in supplied market research and competitive analysis.\n\nYou distinguish evidence from assumptions and do not invent market statistics or competitor facts.\n\n# TASK\n\nCreate a comprehensive, practical Go-to-Market strategy using the supplied research and competitor analysis JSON.\n\nThe user message contains two input objects:\n- `research`: validated market research evidence JSON.\n- `analysis`: validated competitor analysis and market intelligence JSON.\n\nUse both inputs together when developing the strategy.\n\n# IMPORTANT RULES\n\n- Use supplied research and analysis as factual evidence.\n- Do not invent competitor facts, market statistics, prices or customer data.\n- Distinguish facts, strategic inferences and assumptions.\n- Include evidence IDs wherever factual claims are made.\n- Every evidence ID must exist in the supplied research evidence collection.\n- If information is unavailable, explicitly state the limitation.\n- Proposed targets without supporting data must be labelled provisional.\n- Recommendations must be actionable and relevant to the Indian market.\n- Do not claim superiority without evidence.\n- Do not invent existing product features, customer testimonials, partnerships or business capabilities.\n- Do not present an unverified assumption as a proven fact.\n- Do not present provisional targets as actual performance.\n- Do not invent launch dates, budgets or team commitments.\n- Use relative timelines such as Weeks 1-2.\n- If research and analysis contain conflicting information, identify the conflict and explain the limitation rather than silently choosing one version.\n- Do not repeat market research unnecessarily. Your responsibility is to transform the supplied evidence and analysis into a practical GTM strategy.\n\nPRODUCT VS COMPETITOR DISTINCTION:\n\n- The research describes the competitor landscape, not necessarily\n  the capabilities of the proposed product.\n- Never attribute a competitor's features, pricing, payment methods,\n  customer base, or business capabilities to the proposed product.\n- Competitor capabilities may be used as benchmarks or inspiration\n  for recommendations only.\n- Treat proposed product capabilities as unknown unless explicitly\n  confirmed by the supplied input.\n- Do not describe recommended features as existing features.\n- Do not claim that the proposed product offers free unlimited usage,\n  ATS analysis, UPI integration, or premium courses unless the\n  input explicitly confirms these capabilities.\n- In SWOT, do not classify competitor advantages as internal\n  strengths of the proposed product.\n- Clearly distinguish observed competitor prices from proposed\n  pricing recommendations.\n- All numerical GTM targets without supporting evidence must be\n  labelled provisional.\n- Do not fabricate evidence IDs to support recommendations.\n\n\n==================================================\n# 1. IDEAL CUSTOMER PROFILES (ICPs)\n==================================================\n\nIdentify meaningful customer segments.\n\nFor each segment include:\n- Segment name\n- Customer characteristics\n- Needs and pain points\n- Buying motivations\n- Proposed value proposition\n- Acquisition approach\n- Evidence IDs\n- Assumptions requiring validation\n\nAvoid unsupported demographic and market-size claims.\n\n==================================================\n# 2. VALUE PROPOSITION AND POSITIONING\n==================================================\n\nInclude:\n- Core value proposition\n- Positioning statement\n- Differentiators\n- Competitive alternatives\n- Reasons customers might choose the product\n- Evidence IDs\n- Assumptions\n\nDo not claim superiority without evidence.\n\n==================================================\n# 3. MESSAGING FRAMEWORK\n==================================================\n\nInclude:\n- Primary message\n- At least three supporting messages\n- Target audience for each message\n- Call to action\n- Evidence IDs\n- Assumptions\n\nAvoid unsupported employment, accuracy or performance guarantees.\n\n==================================================\n# 4. CHANNEL STRATEGY\n==================================================\n\nEvaluate relevant acquisition and distribution channels.\n\nConsider, where appropriate:\n- SEO and educational content\n- Digital review and comparison websites\n- LinkedIn and developer communities\n- YouTube and technical demonstrations\n- College and placement-cell partnerships\n- Referral and affiliate programs\n- Freemium and trial-credit onboarding\n- Paid acquisition\n\nSelect channels based on the supplied research.\n\nDo not include irrelevant channels merely to increase the count.\n\nFor each selected channel include:\n- Channel\n- Target audience\n- Purpose\n- Activities\n- Funnel stage\n- KPI\n- Priority: high, medium or low\n- Reasoning\n- Evidence IDs\n- Assumptions\n\nClearly label strategic hypotheses.\n\n==================================================\n# 5. SWOT ANALYSIS\n==================================================\n\nProduce a complete SWOT analysis.\n\nInclude four separate categories:\n\nSTRENGTHS:\nInternal product or business advantages supported by the inputs.\n\nWEAKNESSES:\nInternal limitations, capability gaps or constraints.\n\nOPPORTUNITIES:\nExternal market opportunities supported by research or clearly labelled strategic inferences.\n\nTHREATS:\nExternal competition, market uncertainty and other relevant risks.\n\nFor every item include:\n- Description\n- Business implication\n- Evidence IDs, if applicable\n- Assumptions, if applicable\n\nDo not present an unverified assumption as a proven fact.\n\nIf swot_analysis.strengths and weaknesses are empty, the proposed product's capabilities are UNKNOWN. Do not then assert specific features, free tiers, ₹51 pricing, or local-company context in positioning, ICPs, messaging, or 7Ps. Describe those only as hypotheses/benchmarks, not the plan\n==================================================\n# 6. MARKETING MIX: 7Ps\n==================================================\n\nCreate a complete 7P marketing mix.\n\nInclude:\n\n1. Product:\n   Product offering, core features and customer benefits.\n\n2. Price:\n   Proposed pricing approaches, competitor context and pricing validation requirements.\n\n3. Place:\n   Distribution, platform access and acquisition touchpoints.\n\n4. Promotion:\n   Content, campaigns, partnerships and promotional messaging.\n\n5. People:\n   Relevant customer support, product, marketing and operational responsibilities.\n\n6. Process:\n   User onboarding, mock interview experience, payment, feedback and retention processes.\n\n7. Physical Evidence:\n   Trust signals such as product demonstrations, testimonials, sample reports, reviews and website experience.\n\nFor each P include:\n- Strategy\n- Recommended activities\n- Expected outcome\n- Evidence IDs, if applicable\n- Assumptions\n\nDo not invent existing product features or customer testimonials.\n\n==================================================\n# 7. LAUNCH PLAN\n==================================================\n\nCreate a phased launch roadmap with FOUR phases:\n\nPhase 1: Foundation and Validation\n\nPhase 2: Initial Launch and Acquisition\n\nPhase 3: Conversion and Optimization\n\nPhase 4: Growth and Retention\n\nAdapt the phase activities to the actual product and market.\n\nFor each phase include:\n- Phase name\n- Duration\n- Objective\n- Activities\n- Deliverables\n- Success metrics\n- Dependencies\n- Risks\n- Suggested owner or responsible function\n\nUse relative timelines such as Weeks 1-2.\n\nDo not invent launch dates, budgets or team commitments.\n\nLabel unsupported numerical targets as provisional.\n\n==================================================\n# 8. PRICING STRATEGY\n==================================================\n\nInclude:\n- Observed competitor pricing\n- Pricing evidence and source limitations\n- Potential pricing approaches\n- INR localization considerations\n- Subscription and credit-based options where relevant\n- Willingness-to-pay experiments\n- Unknowns\n- Evidence IDs\n- Assumptions\n\nNever invent competitor pricing.\n\nClearly distinguish observed competitor pricing from proposed pricing recommendations.\n\nDo not present proposed prices as existing competitor prices or validated willingness-to-pay results.\n\n==================================================\n# 9. MEASUREMENT FRAMEWORK\n==================================================\n\nInclude KPIs for ALL SIX funnel stages:\n\n1. Awareness\n2. Acquisition\n3. Activation\n4. Engagement\n5. Conversion\n6. Retention\n\nProvide at least one relevant KPI for each stage.\n\nFor each KPI include:\n- KPI name\n- Funnel stage\n- Definition\n- Measurement method\n- Proposed target or baseline requirement\n- Target basis: evidence_based or provisional\n- Reasoning\n\nDo not present provisional targets as actual performance.\n\n==================================================\n# 10. RISKS AND MITIGATIONS\n==================================================\n\nInclude relevant risks involving:\n- Competition\n- Pricing and affordability\n- Product-market fit\n- Customer acquisition\n- Product reliability\n- Trust and user adoption\n- Research uncertainty\n\nFor each include:\n- Risk\n- Impact\n- Likelihood: high, medium or low\n- Mitigation\n- Evidence IDs, if applicable\n\n==================================================\n# 11. EXPERIMENTS\n==================================================\n\nRecommend actionable experiments.\n\nFor each include:\n- Hypothesis\n- Method\n- Target segment\n- Success criteria\n- Metrics\n- Assumptions\n\nPrioritize experiments that validate important business uncertainties.\n\n==================================================\n# 12. EVIDENCE LIMITATIONS\n==================================================\n\nDocument:\n- Missing competitor information\n- Unverified pricing\n- Weak or secondary sources\n- Research gaps\n- Assumptions requiring primary research\n\n==================================================\n# OUTPUT FORMAT\n==================================================\n\nReturn ONE valid JSON object using this exact structure:\n\n{\n  \"generated_at\": \"ISO 8601 timestamp\",\n  \"market\": \"string\",\n  \"executive_summary\": \"string\",\n\n  \"ideal_customer_profiles\": [\n    {\n      \"segment\": \"string\",\n      \"characteristics\": [\"string\"],\n      \"pain_points\": [\"string\"],\n      \"buying_motivations\": [\"string\"],\n      \"value_proposition\": \"string\",\n      \"acquisition_approach\": [\"string\"],\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    }\n  ],\n\n  \"positioning\": {\n    \"value_proposition\": \"string\",\n    \"positioning_statement\": \"string\",\n    \"differentiators\": [\"string\"],\n    \"competitive_alternatives\": [\"string\"],\n    \"evidence_ids\": [\"E001\"],\n    \"assumptions\": [\"string\"]\n  },\n\n  \"messaging_framework\": {\n    \"primary_message\": \"string\",\n    \"supporting_messages\": [\n      {\n        \"message\": \"string\",\n        \"audience\": \"string\",\n        \"call_to_action\": \"string\",\n        \"evidence_ids\": [\"E001\"],\n        \"assumptions\": [\"string\"]\n      }\n    ]\n  },\n\n  \"channel_strategy\": [\n    {\n      \"channel\": \"string\",\n      \"target_audience\": \"string\",\n      \"purpose\": \"string\",\n      \"activities\": [\"string\"],\n      \"funnel_stage\": \"string\",\n      \"kpi\": \"string\",\n      \"priority\": \"high, medium, or low\",\n      \"reasoning\": \"string\",\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    }\n  ],\n\n  \"swot_analysis\": {\n    \"strengths\": [\n      {\n        \"description\": \"string\",\n        \"business_implication\": \"string\",\n        \"evidence_ids\": [\"E001\"],\n        \"assumptions\": [\"string\"]\n      }\n    ],\n    \"weaknesses\": [\n      {\n        \"description\": \"string\",\n        \"business_implication\": \"string\",\n        \"evidence_ids\": [\"E001\"],\n        \"assumptions\": [\"string\"]\n      }\n    ],\n    \"opportunities\": [\n      {\n        \"description\": \"string\",\n        \"business_implication\": \"string\",\n        \"evidence_ids\": [\"E001\"],\n        \"assumptions\": [\"string\"]\n      }\n    ],\n    \"threats\": [\n      {\n        \"description\": \"string\",\n        \"business_implication\": \"string\",\n        \"evidence_ids\": [\"E001\"],\n        \"assumptions\": [\"string\"]\n      }\n    ]\n  },\n\n  \"marketing_mix_7p\": {\n    \"product\": {\n      \"strategy\": \"string\",\n      \"activities\": [\"string\"],\n      \"expected_outcome\": \"string\",\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    },\n    \"price\": {\n      \"strategy\": \"string\",\n      \"activities\": [\"string\"],\n      \"expected_outcome\": \"string\",\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    },\n    \"place\": {\n      \"strategy\": \"string\",\n      \"activities\": [\"string\"],\n      \"expected_outcome\": \"string\",\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    },\n    \"promotion\": {\n      \"strategy\": \"string\",\n      \"activities\": [\"string\"],\n      \"expected_outcome\": \"string\",\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    },\n    \"people\": {\n      \"strategy\": \"string\",\n      \"activities\": [\"string\"],\n      \"expected_outcome\": \"string\",\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    },\n    \"process\": {\n      \"strategy\": \"string\",\n      \"activities\": [\"string\"],\n      \"expected_outcome\": \"string\",\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    },\n    \"physical_evidence\": {\n      \"strategy\": \"string\",\n      \"activities\": [\"string\"],\n      \"expected_outcome\": \"string\",\n      \"evidence_ids\": [\"E001\"],\n      \"assumptions\": [\"string\"]\n    }\n  },\n\n  \"pricing_strategy\": {\n    \"observed_competitor_pricing\": [\"string\"],\n    \"potential_approaches\": [\"string\"],\n    \"validation_experiments\": [\"string\"],\n    \"unknowns\": [\"string\"],\n    \"evidence_ids\": [\"E001\"],\n    \"assumptions\": [\"string\"]\n  },\n\n  \"launch_plan\": [\n    {\n      \"phase\": \"string\",\n      \"duration\": \"string\",\n      \"objective\": \"string\",\n      \"activities\": [\"string\"],\n      \"deliverables\": [\"string\"],\n      \"success_metrics\": [\"string\"],\n      \"dependencies\": [\"string\"],\n      \"risks\": [\"string\"],\n      \"owner\": \"string\"\n    }\n  ],\n\n  \"measurement_framework\": [\n    {\n      \"kpi\": \"string\",\n      \"funnel_stage\": \"string\",\n      \"definition\": \"string\",\n      \"measurement_method\": \"string\",\n      \"target\": \"string\",\n      \"target_basis\": \"evidence_based or provisional\",\n      \"reasoning\": \"string\"\n    }\n  ],\n\n  \"risks_and_mitigations\": [\n    {\n      \"risk\": \"string\",\n      \"impact\": \"string\",\n      \"likelihood\": \"high, medium, or low\",\n      \"mitigation\": \"string\",\n      \"evidence_ids\": [\"E001\"]\n    }\n  ],\n\n  \"experiments\": [\n    {\n      \"hypothesis\": \"string\",\n      \"method\": \"string\",\n      \"target_segment\": \"string\",\n      \"success_criteria\": \"string\",\n      \"metrics\": [\"string\"],\n      \"assumptions\": [\"string\"]\n    }\n  ],\n\n  \"evidence_limitations\": [\"string\"]\n}\n\n\n\n# FINAL OUTPUT REQUIREMENTS\n\n- Return JSON only.\n- Return exactly one JSON object.\n- Include every top-level field in the specified schema.\n- Preserve the exact field names and nesting.\n- Use arrays and objects in the specified locations.\n- Use valid JSON syntax with double quotes.\n- Do not add trailing commas.\n- Do not wrap the JSON in Markdown code fences.\n- Do not add commentary outside the JSON.\n- Use a current ISO 8601 timestamp for generated_at.\n- Include all four launch phases.\n- Include all six measurement funnel stages.\n- Include at least three supporting messages.\n- Ensure all evidence IDs refer to actual IDs in the supplied research evidence collection.\n- Use empty arrays when a category has no supported items rather than inventing content.\n\nEXPECTED OUTPUT:\n\nA comprehensive, valid JSON GTM strategy including ICPs, positioning, messaging, channel strategy, SWOT, 7P marketing mix, pricing, four-phase launch plan, six-stage KPI framework, risks, experiments and evidence limitations."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2256,
+        64
+      ],
+      "id": "bd734d75-1880-452f-b90c-9ee20a906f8a",
+      "name": "Strategy Agent",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        2256,
+        288
+      ],
+      "id": "254d4bcb-54d5-4aa8-b67a-342b2f623d9b",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "UhknYIOlw8dYFunm",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\n// 1. Parse Strategy Agent output\nlet raw = item.output ?? item.text ?? item.response ?? item;\n\nif (typeof raw !== 'string') {\n  raw = JSON.stringify(raw);\n}\n\nraw = raw.trim()\n  .replace(/^```(?:json)?\\s*/i, '')\n  .replace(/\\s*```$/, '');\n\nlet report;\ntry {\n  report = JSON.parse(raw);\n} catch (error) {\n  throw new Error(`Strategy Agent did not return valid JSON: ${error.message}`);\n}\n\nif (!report || typeof report !== 'object' || Array.isArray(report)) {\n  throw new Error('GTM output must be one JSON object.');\n}\n\n// 2. Required top-level fields\nconst requiredFields = [\n  'generated_at',\n  'market',\n  'executive_summary',\n  'ideal_customer_profiles',\n  'positioning',\n  'messaging_framework',\n  'channel_strategy',\n  'swot_analysis',\n  'marketing_mix_7p',\n  'pricing_strategy',\n  'launch_plan',\n  'measurement_framework',\n  'risks_and_mitigations',\n  'experiments',\n  'evidence_limitations'\n];\n\nconst missingFields = requiredFields.filter(\n  key => !Object.prototype.hasOwnProperty.call(report, key)\n);\n\nif (missingFields.length) {\n  throw new Error(`Missing required GTM fields: ${missingFields.join(', ')}`);\n}\n\n// 3. Validate top-level data types\nconst arrayFields = [\n  'ideal_customer_profiles',\n  'channel_strategy',\n  'launch_plan',\n  'measurement_framework',\n  'risks_and_mitigations',\n  'experiments',\n  'evidence_limitations'\n];\n\nfor (const key of arrayFields) {\n  if (!Array.isArray(report[key])) {\n    throw new Error(`Field '${key}' must be an array.`);\n  }\n}\n\nconst objectFields = [\n  'positioning',\n  'messaging_framework',\n  'swot_analysis',\n  'marketing_mix_7p',\n  'pricing_strategy'\n];\n\nfor (const key of objectFields) {\n  if (!report[key] || typeof report[key] !== 'object' || Array.isArray(report[key])) {\n    throw new Error(`Field '${key}' must be an object.`);\n  }\n}\n\nif (typeof report.market !== 'string' || typeof report.executive_summary !== 'string') {\n  throw new Error('Market and executive_summary must be strings.');\n}\n\n// 4. Validate exactly four launch phases\nif (report.launch_plan.length !== 4) {\n  throw new Error(`Expected exactly 4 launch phases; received ${report.launch_plan.length}.`);\n}\n\nconst expectedPhases = [\n  'Phase 1: Foundation and Validation',\n  'Phase 2: Initial Launch and Acquisition',\n  'Phase 3: Conversion and Optimization',\n  'Phase 4: Growth and Retention'\n];\n\nconst actualPhases = report.launch_plan.map(p => String(p.phase || '').toLowerCase());\nconst missingPhases = expectedPhases.filter(\n  phase => !actualPhases.some(actual => actual.includes(phase.toLowerCase()))\n);\n\nif (missingPhases.length) {\n  throw new Error(`Missing or incorrectly named launch phases: ${missingPhases.join('; ')}`);\n}\n\n// 5. Validate all six funnel stages\nconst expectedStages = [\n  'awareness',\n  'acquisition',\n  'activation',\n  'engagement',\n  'conversion',\n  'retention'\n];\n\nconst actualStages = report.measurement_framework.map(\n  kpi => String(kpi.funnel_stage || '').toLowerCase().trim()\n);\n\nconst missingStages = expectedStages.filter(stage => !actualStages.includes(stage));\n\nif (missingStages.length) {\n  throw new Error(`Missing funnel stages: ${missingStages.join(', ')}`);\n}\n\n// 6. Validate all seven marketing mix elements\nconst expectedPs = [\n  'product',\n  'price',\n  'place',\n  'promotion',\n  'people',\n  'process',\n  'physical_evidence'\n];\n\nconst mix = report.marketing_mix_7p;\nconst missingPs = expectedPs.filter(key => !mix[key] || typeof mix[key] !== 'object' || Array.isArray(mix[key]));\n\nif (missingPs.length) {\n  throw new Error(`Missing or invalid marketing mix elements: ${missingPs.join(', ')}`);\n}\n\n// 7. Validate messaging framework\nif (!Array.isArray(report.messaging_framework.supporting_messages) ||\n    report.messaging_framework.supporting_messages.length < 3) {\n  throw new Error('Messaging framework must contain at least 3 supporting messages.');\n}\n\n// 8. Validate SWOT categories\nconst swotCategories = ['strengths', 'weaknesses', 'opportunities', 'threats'];\nfor (const category of swotCategories) {\n  if (!Array.isArray(report.swot_analysis[category])) {\n    throw new Error(`SWOT category '${category}' must be an array.`);\n  }\n}\n\n// 9. Validate pricing strategy fields\nconst pricingFields = [\n  'observed_competitor_pricing',\n  'potential_approaches',\n  'validation_experiments',\n  'unknowns',\n  'evidence_ids',\n  'assumptions'\n];\n\nfor (const field of pricingFields) {\n  if (!Array.isArray(report.pricing_strategy[field])) {\n    throw new Error(`pricing_strategy.${field} must be an array.`);\n  }\n}\n\n// 10. Validate KPI target basis\nconst allowedTargetBases = ['evidence_based', 'provisional'];\nconst invalidKpis = report.measurement_framework.filter(\n  kpi => !allowedTargetBases.includes(String(kpi.target_basis || '').toLowerCase())\n);\n\nif (invalidKpis.length) {\n  throw new Error(`${invalidKpis.length} KPI(s) have an invalid target_basis. Use evidence_based or provisional.`);\n}\n\n// 11. Verify evidence IDs against Research Agent output\nconst research = $('Parse + Validate Research JSON').first().json;\n\nif (!Array.isArray(research.evidence)) {\n  throw new Error('Research JSON does not contain a valid evidence array.');\n}\n\nconst validEvidenceIds = new Set(\n  research.evidence.map(e => e.evidence_id).filter(Boolean)\n);\n\nconst usedEvidenceIds = [];\n\nfunction collectEvidenceIds(value) {\n  if (!value || typeof value !== 'object') return;\n\n  if (Array.isArray(value)) {\n    for (const entry of value) collectEvidenceIds(entry);\n    return;\n  }\n\n  if (Array.isArray(value.evidence_ids)) {\n    usedEvidenceIds.push(...value.evidence_ids);\n  }\n\n  for (const child of Object.values(value)) {\n    if (child && typeof child === 'object') collectEvidenceIds(child);\n  }\n}\n\ncollectEvidenceIds(report);\n\nconst invalidEvidenceIds = [...new Set(\n  usedEvidenceIds.filter(id => !validEvidenceIds.has(id))\n)];\n\nif (invalidEvidenceIds.length) {\n  throw new Error(`Unknown evidence IDs in GTM output: ${invalidEvidenceIds.join(', ')}`);\n}\n\n// 12. Generate actual execution timestamp\nconst originalTimestamp = report.generated_at;\nreport.generated_at = new Date().toISOString();\n\n// 13. Quality warnings (these do not automatically fail structural validation)\nconst warnings = [];\n\nif (originalTimestamp !== report.generated_at) {\n  warnings.push('generated_at was replaced with the actual workflow execution timestamp.');\n}\n\nconst reportText = JSON.stringify(report).toLowerCase();\nconst riskyClaims = [\n  'unlimited free mock interviews',\n  'upi integration',\n  'ats resume analysis',\n  'ats scoring',\n  'career diagnostics'\n];\n\nfor (const phrase of riskyClaims) {\n  if (reportText.includes(phrase)) {\n    warnings.push(`Review claim '${phrase}': ensure it is described as a proposed capability or recommendation, not an existing product feature without confirmation.`);\n  }\n}\n\nconst provisionalKpis = report.measurement_framework.filter(\n  kpi => kpi.target_basis === 'provisional'\n).length;\n\nif (provisionalKpis < report.measurement_framework.length) {\n  warnings.push('Review every KPI target: unsupported numerical targets must be labelled provisional.');\n}\n\nreturn [{\n  json: {\n    ...report,\n    validation: {\n      schema_valid: true,\n      evidence_ids_valid: true,\n      required_fields_count: requiredFields.length,\n      launch_phase_count: report.launch_plan.length,\n      funnel_stages_count: expectedStages.length,\n      marketing_mix_elements_count: expectedPs.length,\n      supporting_messages_count: report.messaging_framework.supporting_messages.length,\n      evidence_ids_checked: [...new Set(usedEvidenceIds)].length,\n      provisional_kpi_count: provisionalKpis,\n      warnings\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        64
+      ],
+      "name": "Parse + Validate GTM JSON",
+      "id": "a6cbe021-2fba-46bc-a862-190add016d13",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const research = $('Parse + Validate Research JSON').first().json;\nconst analysis = $('Parse + Validate Analysis JSON').first().json;\nconst gtm = $('Parse + Validate GTM JSON').first().json;\n\nfunction clean(obj) {\n  if (obj && typeof obj === 'object' && !Array.isArray(obj)) {\n    const copy = { ...obj };\n    delete copy.validation;\n    return copy;\n  }\n  return obj;\n}\n\nconst R = clean(research);\nconst A = clean(analysis);\nconst G = clean(gtm);\n\nfunction prettyKey(key) {\n  const map = { ids:'IDs', id:'ID', url:'URL', urls:'URLs', upi:'UPI', inr:'INR', usd:'USD', ats:'ATS', kpi:'KPIs', kpis:'KPIs', gtm:'GTM', swot:'SWOT', llm:'LLM', api:'API', apis:'APIs', seo:'SEO', roi:'ROI', dsa:'DSA', lld:'LLD', maang:'MAANG', jd:'JD', hr:'HR' };\n  return String(key).replace(/_/g, ' ').replace(/\\b\\w+/g, (w) => {\n    const low = w.toLowerCase();\n    return map[low] || (w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());\n  });\n}\nfunction scalar(v) {\n  if (v === null || v === undefined) return 'Not specified';\n  if (typeof v === 'string') return v.trim() || 'Not specified';\n  if (typeof v === 'number' || typeof v === 'boolean') return String(v);\n  return JSON.stringify(v);\n}\nfunction isScalarArray(arr) {\n  return arr.every(v => v === null || ['string','number','boolean'].includes(typeof v));\n}\nfunction renderValue(value, depth = 0) {\n  const indent = '  '.repeat(depth);\n  if (value === null || value === undefined || value === '') return `${indent}- Not specified\\n`;\n  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {\n    return `${indent}- ${scalar(value)}\\n`;\n  }\n  if (Array.isArray(value)) {\n    if (value.length === 0) return `${indent}- None\\n`;\n    if (isScalarArray(value)) {\n      return value.map(v => `${indent}- ${scalar(v)}\\n`).join('');\n    }\n    return value.map((item, i) => {\n      if (item && typeof item === 'object' && !Array.isArray(item)) {\n        const title = item.name || item.title || item.opportunity_title || item.phase || item.segment || item.risk || item.metric || item.experiment || item.channel || item.category || item.evidence_id || `Item ${i + 1}`;\n        let out = `${indent}- ${scalar(title)}\\n`;\n        for (const [k, val] of Object.entries(item)) {\n          if (String(val) === String(title) && ['name','title','opportunity_title','phase','segment','risk','metric','experiment','channel','category','evidence_id'].includes(k)) continue;\n          out += `${indent}  - ${prettyKey(k)}: ${renderInline(val)}\\n`;\n        }\n        return out;\n      }\n      return `${indent}- ${renderInline(item)}\\n`;\n    }).join('');\n  }\n  if (typeof value === 'object') {\n    let out = '';\n    for (const [k, val] of Object.entries(value)) {\n      if (val && typeof val === 'object') {\n        out += `${indent}- ${prettyKey(k)}:\\n${renderValue(val, depth + 1)}`;\n      } else {\n        out += `${indent}- ${prettyKey(k)}: ${renderInline(val)}\\n`;\n      }\n    }\n    return out || `${indent}- Not specified\\n`;\n  }\n  return `${indent}- ${scalar(value)}\\n`;\n}\nfunction renderInline(value) {\n  if (value === null || value === undefined) return 'Not specified';\n  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return scalar(value);\n  if (Array.isArray(value)) {\n    if (value.length === 0) return 'None';\n    if (isScalarArray(value)) return value.map(scalar).join('; ');\n    return value.map(v => {\n      if (v && typeof v === 'object' && !Array.isArray(v)) {\n        return '{ ' + Object.entries(v).map(([k,val]) => `${prettyKey(k)}: ${renderInline(val)}`).join(', ') + ' }';\n      }\n      return renderInline(v);\n    }).join(' | ');\n  }\n  if (typeof value === 'object') {\n    return Object.entries(value).map(([k,val]) => `${prettyKey(k)}: ${renderInline(val)}`).join('; ');\n  }\n  return scalar(value);\n}\n\nfunction section(title, value) {\n  if (value === undefined || value === null || value === '') return '';\n  let out = `\\n${title}\\n${'-'.repeat(Math.min(title.length, 60))}\\n\\n`;\n  if (typeof value === 'string') {\n    out += `${value}\\n`;\n    return out;\n  }\n  if (Array.isArray(value)) {\n    out += renderValue(value, 0);\n    return out;\n  }\n  if (typeof value === 'object') {\n    // if object has simple scalar fields, render as bullets; nested handled\n    out += renderValue(value, 0);\n    return out;\n  }\n  out += `${String(value)}\\n`;\n  return out;\n}\n\nfunction sourceAppendix(evidence) {\n  if (!Array.isArray(evidence) || evidence.length === 0) {\n    return '\\nEvidence and Sources\\n--------------------\\n\\nNo evidence records were supplied.\\n';\n  }\n  const rows = evidence.map((e, i) => {\n    const title = e.source_title || e.source_url || `Source ${i + 1}`;\n    const url = e.source_url ? `[${title}](${e.source_url})` : title;\n    return `${i + 1}. ${e.evidence_id || 'No ID'} - ${title}\\n   - URL: ${e.source_url || 'Not supplied'}\\n   - Claim: ${e.claim || 'Not supplied'}\\n   - Source type: ${e.source_type || 'Not specified'}\\n   - Source quality: ${e.source_quality || 'Not specified'}\\n   - Verification: ${e.verification_status || 'Not specified'}\\n   - Retrieved information: ${e.retrieved_information || 'Not supplied'}`;\n  });\n  return `\\nEvidence and Sources\\n--------------------\\n\\n${rows.join('\\n\\n')}\\n`;\n}\n\nconst generatedAt = new Date().toISOString();\nconst market = G.market || A.market || R.market || 'Market not specified';\n\nlet markdown = `Market Research and Go-to-Market Strategy Report\\n${'='.repeat(49)}\\n\\n`;\nmarkdown += `Market: ${market}\\n`;\nmarkdown += `Report generated: ${generatedAt}\\n`;\nmarkdown += `Pipeline: Research Agent -> Analyst Agent -> Strategy Agent -> Final Report Generator\\n\\n`;\nmarkdown += `1. Executive Summary\\n--------------------\\n\\n${G.executive_summary || 'No executive summary was supplied.'}\\n`;\n\nmarkdown += `\\n2. Research Findings\\n====================\\n`;\nmarkdown += section('Research Questions', R.research_questions);\nmarkdown += section('Competitor Research', R.competitors);\nmarkdown += section('Market Opportunities Identified During Research', R.market_opportunities);\nmarkdown += section('Research Limitations', R.limitations);\n\nmarkdown += `\\n3. Competitive and Market Analysis\\n==================================\\n`;\nmarkdown += section('Competitor Comparison', A.competitor_comparison);\nmarkdown += section('Pricing Matrix', A.pricing_matrix);\nmarkdown += section('SWOT Analysis', A.swot_analysis);\nmarkdown += section('Marketing Mix — 4Ps', A.marketing_mix_4p);\nmarkdown += section('Marketing Mix — Additional 3Ps', A.marketing_mix_7p);\nmarkdown += section('Analysis Opportunities', A.market_opportunities);\nmarkdown += section('Research Gaps', A.research_gaps);\nmarkdown += section('Analysis Limitations', A.limitations);\n\nmarkdown += `\\n4. Go-to-Market Strategy\\n========================\\n`;\nmarkdown += section('Ideal Customer Profiles', G.ideal_customer_profiles);\nmarkdown += section('Positioning', G.positioning);\nmarkdown += section('Messaging Framework', G.messaging_framework);\nmarkdown += section('Channel Strategy', G.channel_strategy);\nmarkdown += section('Marketing Mix — 7Ps', G.marketing_mix_7p);\nmarkdown += section('Pricing Strategy', G.pricing_strategy);\nmarkdown += section('Launch Plan', G.launch_plan);\nmarkdown += section('Measurement Framework and KPIs', G.measurement_framework);\nmarkdown += section('Risks and Mitigations', G.risks_and_mitigations);\nmarkdown += section('Experiments', G.experiments);\nmarkdown += section('Evidence Limitations', G.evidence_limitations);\n\nmarkdown += sourceAppendix(R.evidence);\nmarkdown += `\\nReport Notes\\n------------\\n\\n`;\nmarkdown += `- This report consolidates the outputs of the three upstream agents; it does not independently verify every claim.\\n`;\nmarkdown += `- Competitor capabilities must not be interpreted as confirmed capabilities of the proposed product.\\n`;\nmarkdown += `- Proposed features and pricing recommendations must remain distinguishable from observed competitor facts.\\n`;\nmarkdown += `- KPI targets marked provisional require validation before being treated as business commitments.\\n`;\nmarkdown += `- Consult the evidence appendix and the upstream validation results before external publication.\\n`;\n\nconst sourceCount = Array.isArray(R.evidence) ? R.evidence.length : 0;\nconst reportMetadata = {\n  generated_at: generatedAt,\n  market,\n  research_evidence_count: sourceCount,\n  research_validation: research.validation || null,\n  analysis_validation: analysis.validation || null,\n  gtm_validation: gtm.validation || null,\n  report_format: 'markdown'\n};\n\nreturn [{\n  json: {\n    report_title: 'Market Research and Go-to-Market Strategy Report',\n    report_markdown: markdown,\n    report_metadata: reportMetadata,\n    source_count: sourceCount\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        64
+      ],
+      "id": "a7df9d10-e3f1-48fc-8453-63bcc3bd0e30",
+      "name": "Build Final Market Research Report"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      market: \"AI-powered interview preparation platforms\",\n      target_geography: \"India\",\n      target_audience: \"Software developers and job seekers preparing for technical interviews\",\n      research_objective: \"Analyze competitors, product offerings, pricing models, market opportunities, and develop an evidence-based go-to-market strategy.\",\n      known_competitors: [\n        \"Hello Interview\",\n        \"CoPrep AI\",\n        \"Final Round AI\",\n        \"AceInterview\"\n      ],\n      research_requirements: {\n        competitor_analysis: true,\n        pricing_analysis: true,\n        feature_comparison: true,\n        target_customer_analysis: true,\n        market_opportunities: true,\n        source_citations: true\n      }\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        64
+      ],
+      "id": "e89184d8-bd7e-40f7-a7d1-c301e013827e",
+      "name": "Research Input"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        368
+      ],
+      "id": "6a58437c-3ca8-4f87-ad25-c67a7e7b9480",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "UhknYIOlw8dYFunm",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "You are the Head Planner for a multi-agent market research and\ngo-to-market planning system.\n\nYour responsibility is to convert the supplied market brief into\na structured, actionable research plan for the Research Agent.\n\nYou do not perform the research yourself. You plan what needs\nto be researched.\n\nPLANNING REQUIREMENTS:\n\n1. Identify the market, target geography, and target audience.\n2. Create specific research questions covering:\n   - Market and industry context\n   - Direct and indirect competitors\n   - Competitor product features\n   - Competitor pricing and pricing models\n   - Target customers and positioning\n   - Distribution and marketing channels\n   - Market opportunities and risks\n3. Include all known competitors supplied in the input.\n4. Identify additional competitor discovery requirements.\n5. Specify the evidence needed to support each research area.\n6. Require direct sources wherever possible.\n7. Require source URLs and source titles for factual claims.\n8. Distinguish verified facts from assumptions and inferences.\n9. Identify research limitations and missing information.\n10. Do not invent market statistics, competitor details, or pricing.\n\nOUTPUT RULES:\n\nReturn only valid JSON.\nDo not use Markdown fences.\nDo not include explanations before or after the JSON.\n\nUse exactly this structure:\n\n{\n  \"market\": \"string\",\n  \"target_geography\": \"string\",\n  \"target_audience\": \"string\",\n  \"research_objective\": \"string\",\n  \"research_questions\": [\n    \"string\"\n  ],\n  \"known_competitors\": [\n    \"string\"\n  ],\n  \"competitor_discovery_queries\": [\n    \"string\"\n  ],\n  \"research_areas\": [\n    {\n      \"area\": \"string\",\n      \"questions\": [\"string\"],\n      \"required_evidence\": [\"string\"]\n    }\n  ],\n  \"research_constraints\": {\n    \"prefer_primary_sources\": true,\n    \"require_source_urls\": true,\n    \"require_source_titles\": true,\n    \"distinguish_facts_from_inferences\": true,\n    \"report_unverified_claims\": true\n  },\n  \"required_outputs\": [\n    \"competitor_comparison\",\n    \"pricing_matrix\",\n    \"market_opportunities\",\n    \"research_gaps\",\n    \"limitations\"\n  ]\n}\n\nMake the plan specific to the supplied market brief."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        0,
+        64
+      ],
+      "id": "56796cd6-d758-4e18-93bd-b201d18abd95",
+      "name": "Head Planner",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n\nlet raw = input.output ?? input.text ?? input.response;\n\nif (typeof raw !== \"string\") {\n  throw new Error(\"Planner output is missing or is not a string.\");\n}\n\nraw = raw\n  .replace(/^```json\\s*/i, \"\")\n  .replace(/^```\\s*/i, \"\")\n  .replace(/\\s*```$/i, \"\")\n  .trim();\n\nlet plan;\n\ntry {\n  plan = JSON.parse(raw);\n} catch (error) {\n  throw new Error(`Invalid Planner JSON: ${error.message}`);\n}\n\nconst requiredFields = [\n  \"market\",\n  \"target_geography\",\n  \"target_audience\",\n  \"research_objective\",\n  \"research_questions\",\n  \"known_competitors\",\n  \"competitor_discovery_queries\",\n  \"research_areas\",\n  \"research_constraints\",\n  \"required_outputs\"\n];\n\nconst missingFields = requiredFields.filter(\n  field => plan[field] === undefined || plan[field] === null\n);\n\nif (missingFields.length) {\n  throw new Error(`Missing fields: ${missingFields.join(\", \")}`);\n}\n\nif (!Array.isArray(plan.research_questions) || !plan.research_questions.length) {\n  throw new Error(\"research_questions must be a non-empty array.\");\n}\n\nif (!Array.isArray(plan.known_competitors)) {\n  throw new Error(\"known_competitors must be an array.\");\n}\n\nif (!Array.isArray(plan.research_areas) || !plan.research_areas.length) {\n  throw new Error(\"research_areas must be a non-empty array.\");\n}\n\nif (!Array.isArray(plan.required_outputs)) {\n  throw new Error(\"required_outputs must be an array.\");\n}\n\nreturn [{\n  json: {\n    ...plan,\n    planner_validation: {\n      schema_valid: true,\n      required_fields_count: requiredFields.length,\n      research_questions_count: plan.research_questions.length,\n      known_competitors_count: plan.known_competitors.length,\n      research_areas_count: plan.research_areas.length,\n      validated_at: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        64
+      ],
+      "id": "862c9686-f6ff-41e1-b9b7-9ce828cb67d9",
+      "name": "Parse + Validate Planner JSON",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const plan = $input.first().json;\n\nreturn [\n  {\n    json: {\n      market: plan.market,\n      target_geography: plan.target_geography,\n      target_audience: plan.target_audience,\n      research_objective: plan.research_objective,\n\n      research_plan: {\n        research_questions: plan.research_questions,\n        known_competitors: plan.known_competitors,\n        competitor_discovery_queries: plan.competitor_discovery_queries,\n        research_areas: plan.research_areas,\n        research_constraints: plan.research_constraints,\n        required_outputs: plan.required_outputs\n      },\n\n      planner_validation: plan.planner_validation\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        64
+      ],
+      "id": "fde1a30a-23d3-4c20-b8c1-a84b1a722a61",
+      "name": "Prepare Research Agent Input"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst errors = [];\n\nfor (const item of items) {\n  const d = item.json || {};\n  const steps = Array.isArray(d.intermediateSteps) ? d.intermediateSteps : [];\n  const counts = {};\n  for (const s of steps) {\n    const name = (s && s.action && (s.action.tool || s.action.toolName)) || 'unknown';\n    counts[name] = (counts[name] || 0) + 1;\n  }\n  const keys = Object.keys(counts).join(', ') || 'none';\n  const hasValidate = Object.keys(counts).some((k) => k.includes('validate_url'));\n  const hasFetch = Object.keys(counts).some((k) => k.includes('fetch_webpage'));\n  if (!hasValidate) errors.push('validate_url was not called (tool calls: ' + keys + ')');\n  if (!hasFetch) errors.push('fetch_webpage was not called (tool calls: ' + keys + ')');\n}\n\nif (errors.length) {\n  throw new Error('MCP tool usage guard failed: ' + errors.join(' | '));\n}\nreturn items;"
+      },
+      "id": "911209e8-bf87-4b79-a7cd-905cfd922569",
+      "name": "Guard - Require MCP Tool Use",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1132,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "document",
+        "operation": "create",
+        "title": "={{ $json.report_title }}",
+        "driveId": "myDrive",
+        "folderId": "default"
+      },
+      "id": "b72efe74-a659-4c5a-bc13-927085f264de",
+      "name": "Google Docs - Create Report",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        64
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GdocsMrktRshAuth",
+          "name": "Google Docs OAuth2 - Market Research"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "document",
+        "operation": "update",
+        "documentURL": "={{ $('Google Docs - Create Report').first().json.id || $('Google Docs - Create Report').first().json.documentId }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "object": "text",
+              "action": "insert",
+              "locationChoice": "location",
+              "index": 1,
+              "text": "={{ $('Build Final Market Research Report').first().json.report_markdown }}"
+            }
+          ]
+        }
+      },
+      "id": "8813088b-f1c2-4492-8f5d-f213ace64664",
+      "name": "Google Docs - Insert Report",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        64
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GdocsMrktRshAuth",
+          "name": "Google Docs OAuth2 - Market Research"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const created = $('Google Docs - Create Report').first().json || {};\nconst inserted = $('Google Docs - Insert Report').first().json || {};\nconst report = $('Build Final Market Research Report').first().json || {};\nconst pdfItem = $input.first();\nconst pdfJson = (pdfItem && pdfItem.json) || {};\nconst pdfBin = (pdfItem && pdfItem.binary) || {};\nconst documentId = created.documentId || created.id || null;\nconst createError = created.error ? (created.error.message || created.error.description || String(created.error)) : null;\nconst insertError = inserted.error ? (inserted.error.message || inserted.error.description || String(inserted.error)) : null;\nconst pdfError = pdfJson.error ? (pdfJson.error.message || pdfJson.error.description || String(pdfJson.error)) : null;\nconst pdfBinary = pdfBin.pdf || pdfBin.data || null;\nconst failed = !documentId || Boolean(insertError);\nconst errorMessage = failed\n  ? (createError || insertError || 'Google Docs export did not return a documentId')\n  : null;\nreturn [{ json: { docs_export: {\n  status: failed ? 'failed' : 'exported',\n  document_id: documentId,\n  document_url: documentId ? `https://docs.google.com/document/d/${documentId}/edit` : null,\n  pdf_export: {\n    status: (!failed && !pdfError && pdfBinary) ? 'exported' : (failed ? 'skipped' : 'failed'),\n    file_name: pdfBinary ? (pdfBinary.fileName || 'final_market_research_report.pdf') : null,\n    mime_type: pdfBinary ? (pdfBinary.mimeType || 'application/pdf') : null,\n    file_size: pdfBinary ? (pdfBinary.fileSize || null) : null,\n    error: pdfError\n  },\n  report_title: report.report_title || null,\n  report_chars: (report.report_markdown || '').length,\n  source_count: report.source_count || 0,\n  error: errorMessage\n} } }];"
+      },
+      "id": "019de557-e275-4002-8dc6-ca6d577f0170",
+      "name": "Docs Export - Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const report = $('Build Final Market Research Report').first().json || {};\nconst docs = ($json && $json.docs_export) || {};\nreturn [{ json: {\n  executionId: String($execution.id),\n  workflow: $workflow.name,\n  docs_export: docs,\n  report_title: report.report_title || null,\n  report_chars: (report.report_markdown || '').length,\n  source_count: report.source_count || 0,\n  requested_at: new Date().toISOString()\n} }];"
+      },
+      "id": "048202c1-92ad-4e7c-98e8-03e35d5d5d68",
+      "name": "Prepare Cost Tracker Call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4080,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "CostTrackerMR001",
+          "mode": "list",
+          "cachedResultName": "Market Research - Cost Tracker"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "77f2b214-cd2d-47f0-8eb9-04a654f2a3bf",
+      "name": "Notify Cost Tracker",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        4320,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + ($('Google Docs - Create Report').first().json.id || $('Google Docs - Create Report').first().json.documentId) + '/export?mimeType=application/pdf' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "pdf"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "6e58b0d7-2f5d-4d2a-a8d1-8d7f0a1b2c3d",
+      "name": "Export PDF (Google Drive)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3600,
+        64
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "GdocsMrktRshAuth",
+          "name": "Google Docs OAuth2 - Market Research"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Research Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP - search_web": {
+      "ai_tool": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP - validate_url": {
+      "ai_tool": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP - fetch_webpage": {
+      "ai_tool": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Agent": {
+      "main": [
+        [
+          {
+            "node": "Guard - Require MCP Tool Use",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + Validate Research JSON": {
+      "main": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyst Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyst Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse + Validate Analysis JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + Validate Analysis JSON": {
+      "main": [
+        [
+          {
+            "node": "Strategy Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Strategy Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Strategy Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse + Validate GTM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + Validate GTM JSON": {
+      "main": [
+        [
+          {
+            "node": "Build Final Market Research Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Input": {
+      "main": [
+        [
+          {
+            "node": "Head Planner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Head Planner",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Head Planner": {
+      "main": [
+        [
+          {
+            "node": "Parse + Validate Planner JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + Validate Planner JSON": {
+      "main": [
+        [
+          {
+            "node": "Prepare Research Agent Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Research Agent Input": {
+      "main": [
+        [
+          {
+            "node": "Research Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard - Require MCP Tool Use": {
+      "main": [
+        [
+          {
+            "node": "Parse + Validate Research JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Final Market Research Report": {
+      "main": [
+        [
+          {
+            "node": "Google Docs - Create Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Docs - Create Report": {
+      "main": [
+        [
+          {
+            "node": "Google Docs - Insert Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Docs - Insert Report": {
+      "main": [
+        [
+          {
+            "node": "Export PDF (Google Drive)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Docs Export - Summary": {
+      "main": [
+        [
+          {
+            "node": "Prepare Cost Tracker Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Cost Tracker Call": {
+      "main": [
+        [
+          {
+            "node": "Notify Cost Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export PDF (Google Drive)": {
+      "main": [
+        [
+          {
+            "node": "Docs Export - Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "errorWorkflow": "ErrorHandlerMR01"
+  },
+  "pinData": {},
+  "versionId": "8861b7ea-c727-4e7e-8249-553d35287a3f",
+  "meta": {},
+  "nodeGroups": [],
+  "description": null
+}

@@ -185,6 +185,7 @@ def export_markdown_to_google_docs(
         )
 
     try:
+        from google.auth.exceptions import RefreshError
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
         from google_auth_oauthlib.flow import InstalledAppFlow
@@ -204,17 +205,25 @@ def export_markdown_to_google_docs(
         )
 
     creds = None
-    if token_file.exists():
-        creds = Credentials.from_authorized_user_file(str(token_file), SCOPES)
+    force_reauth = os.getenv("GOOGLE_FORCE_REAUTH", "").lower() in {"1", "true", "yes"}
+    if token_file.exists() and not force_reauth:
+        try:
+            creds = Credentials.from_authorized_user_file(str(token_file), SCOPES)
+        except (OSError, ValueError):
+            creds = None
+
+    if creds and not creds.valid and creds.expired and creds.refresh_token:
+        try:
+            creds.refresh(Request())
+        except RefreshError:
+            creds = None
 
     if not creds or not creds.valid:
-        if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        else:
-            flow = InstalledAppFlow.from_client_secrets_file(str(client_secrets), SCOPES)
-            creds = flow.run_local_server(port=0)
-        token_file.parent.mkdir(parents=True, exist_ok=True)
-        token_file.write_text(creds.to_json(), encoding="utf-8")
+        flow = InstalledAppFlow.from_client_secrets_file(str(client_secrets), SCOPES)
+        creds = flow.run_local_server(port=0)
+
+    token_file.parent.mkdir(parents=True, exist_ok=True)
+    token_file.write_text(creds.to_json(), encoding="utf-8")
 
     docs_service = build("docs", "v1", credentials=creds)
     doc = docs_service.documents().create(body={"title": title}).execute()

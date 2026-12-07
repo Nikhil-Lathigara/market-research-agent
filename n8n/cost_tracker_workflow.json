@@ -1,0 +1,129 @@
+{
+  "id": "CostTrackerMR001",
+  "name": "Market Research - Cost Tracker",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "1d0c6c2e-6a9b-4f4e-9f0a-8b2c1d3e4f50",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "2e1d7d3f-7b0c-4a5f-8a1b-9c3d2e4f5a61",
+      "name": "Wait for Parent Execution",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://127.0.0.1:8787/cost?id={{ $json.executionId }}&in=0.10&out=0.40&budget=1.00",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "3f2e8e4a-8c1d-4b6a-9b2c-0d4e3f5a6b72",
+      "name": "Compute Token Usage and Cost",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cost = $json;\nif (cost.error) {\n  throw new Error('Cost helper error: ' + JSON.stringify(cost));\n}\nreturn [{ json: cost }];"
+      },
+      "id": "4a3f9f5b-9d2e-4c7b-8c3d-1e5f4a6b7c83",
+      "name": "Parse Cost Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cost = $json;\nconst exceeded = Boolean(cost.cost && cost.cost.budget_exceeded);\nreturn [{ json: { ...cost, budget_status: exceeded ? 'exceeded' : 'within_budget', alert: exceeded ? `Pipeline cost $${cost.cost.usd} exceeded budget $${cost.cost.budget_limit_usd}` : null } }];"
+      },
+      "id": "5b4a0a6c-0e3f-4d8c-9d4e-2f6a5b7c8d94",
+      "name": "Evaluate Budget",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Wait for Parent Execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Parent Execution": {
+      "main": [
+        [
+          {
+            "node": "Compute Token Usage and Cost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Token Usage and Cost": {
+      "main": [
+        [
+          {
+            "node": "Parse Cost Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Cost Report": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
