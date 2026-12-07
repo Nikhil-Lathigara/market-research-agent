@@ -110,36 +110,47 @@ Quality/exports: quality_evaluation.py, tools/usage_tracker.py, export_docs.py
 
 ```text
 market-research-agent/
-â”œâ”€â”€ README.md
-â”œâ”€â”€ pyproject.toml
-â”œâ”€â”€ .env.example
-â”œâ”€â”€ pricing_config.json
-â”œâ”€â”€ run_pipeline.py                 # CrewAI orchestrator (entry point)
-â”œâ”€â”€ main.py                         # Research Agent
-â”œâ”€â”€ analyst.py                      # Analyst Agent
-â”œâ”€â”€ strategy.py                     # Strategy Agent
-â”œâ”€â”€ head_planner.py                 # Head Planner Agent
-â”œâ”€â”€ app.py                          # Streamlit demo UI
-â”œâ”€â”€ mcp_server.py                   # MCP tools: search_web, validate_url, fetch_webpage
-â”œâ”€â”€ quality_evaluation.py           # CrewAI report quality checks
-â”œâ”€â”€ export_docs.py                  # Google Docs/PDF export
-â”œâ”€â”€ prompts/                        # Agent/task YAML prompts
-â”œâ”€â”€ tools/
-â”‚   â”œâ”€â”€ prompt_loader.py
-â”‚   â”œâ”€â”€ usage_tracker.py
-â”‚   â””â”€â”€ scenario_evaluator.py
-â”œâ”€â”€ tests/                          # pytest + validators
-â”œâ”€â”€ outputs/                        # generated reports/artifacts (local)
-â”œâ”€â”€ credentials/                    # OAuth client/token (local, gitignored)
-â”œâ”€â”€ docs/
-â”‚   â”œâ”€â”€ final_market_research_report.md  # CrewAI final report (sample)
-â”‚   â””â”€â”€ n8n-vs-crewai.md
-â””â”€â”€ n8n/
-    â”œâ”€â”€ market_research_pipeline.json   # main n8n workflow (importable)
-    â”œâ”€â”€ cost_tracker_workflow.json      # cost/budget sub-workflow
-    â”œâ”€â”€ error_handler_workflow.json     # error workflow
-    â”œâ”€â”€ cost_lib.js / cost_server.js / cost_tracker.js
-    â””â”€â”€ n8n_final_report.md             # n8n final report (sample)
+├── README.md
+├── pyproject.toml
+├── uv.lock
+├── .env.example
+├── .gitignore
+├── run_pipeline.py                 # CrewAI pipeline entry point
+├── main.py                         # Research agent
+├── analyst.py                      # Analysis agent
+├── strategy.py                     # Strategy agent
+├── head_planner.py                 # Head planner agent
+├── app.py                          # Streamlit UI
+├── mcp_server.py                   # FastMCP tools
+├── quality_evaluation.py           # Report quality evaluation
+├── export_docs.py                  # Google Docs/PDF export
+├── prompts/
+│   ├── analyst.yaml
+│   ├── head_planner.yaml
+│   ├── research.yaml
+│   └── strategy.yaml
+├── tools/
+│   ├── prompt_loader.py
+│   ├── usage_tracker.py
+│   └── scenario_evaluator.py
+├── src/
+│   └── market_research_agent/
+│       └── __init__.py
+├── tests/                          # Unit tests and validation scripts
+├── docs/                           # Reports and implementation comparisons
+├── outputs/                        # Generated reports and artifacts
+├── n8n/
+│   ├── market_research_pipeline.json
+│   ├── cost_tracker_workflow.json
+│   ├── error_handler_workflow.json
+│   ├── cost_lib.js
+│   ├── cost_server.js
+│   ├── cost_tracker.js
+│   └── n8n_final_report.md
+├── credentials/                    # Local OAuth credentials
+├── logs/
+├── screenshots/
+└── capstoneprojectproblemstatement.pdf
 ```
 
 ## 8. Installation
