@@ -19,6 +19,9 @@ task:
 
     {input_data}
 
+    USER-PROVIDED MARKET BRIEF:
+    {market_brief}
+
     IMPORTANT RULES:
     - Use supplied research and analysis as factual evidence.
     - Do not invent competitor facts, market statistics, prices or customer data.
@@ -27,7 +30,8 @@ task:
     - Every evidence ID must exist in the supplied research evidence collection.
     - If information is unavailable, explicitly state the limitation.
     - Proposed targets without supporting data must be labelled provisional.
-    - Recommendations must be actionable and relevant to the Indian market.
+    - Recommendations must be relevant to the target geography and audience
+      specified in the user-provided market brief.
 
     ==================================================
     1. IDEAL CUSTOMER PROFILES (ICPs)
@@ -85,9 +89,9 @@ task:
     Consider, where appropriate:
     - SEO and educational content
     - Digital review and comparison websites
-    - LinkedIn and developer communities
-    - YouTube and technical demonstrations
-    - College and placement-cell partnerships
+    - Professional networks and relevant online communities
+    - Video and product demonstrations where appropriate
+    - Educational or industry partnerships where relevant
     - Referral and affiliate programs
     - Freemium and trial-credit onboarding
     - Paid acquisition
@@ -130,6 +134,10 @@ task:
     THREATS:
     External competition, market uncertainty and other relevant risks.
 
+    If the supplied evidence does not support a finding for a category,
+    return an empty array for that category and identify the gap rather
+    than inventing a finding.
+
     For every item include:
     - Description
     - Business implication
@@ -164,7 +172,7 @@ task:
        operational responsibilities.
 
     6. Process:
-       User onboarding, mock interview experience, payment,
+       User onboarding, the core product or service experience, payment,
        feedback and retention processes.
 
     7. Physical Evidence:
@@ -218,7 +226,7 @@ task:
     - Observed competitor pricing
     - Pricing evidence and source limitations
     - Potential pricing approaches
-    - INR localization considerations
+    - Local currency and payment considerations for the target geography
     - Subscription and credit-based options where relevant
     - Willingness-to-pay experiments
     - Unknowns

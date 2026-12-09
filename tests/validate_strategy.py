@@ -120,8 +120,12 @@ def validate_strategy_data(strategy, research):
         "opportunities",
         "threats",
     ]:
-        if not isinstance(swot.get(category), list) or not swot[category]:
-            errors.append(f"Missing or empty SWOT category: {category}")
+        if not isinstance(swot.get(category), list):
+            errors.append(f"SWOT category must be a list: {category}")
+        elif not swot[category]:
+            warnings.append(
+                f"No supported SWOT findings were provided for: {category}"
+            )
 
     # 3. 7P validation
     marketing_mix = strategy.get("marketing_mix_7p")

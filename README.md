@@ -4,7 +4,7 @@ A multi-agent market research and Go-to-Market (GTM) planning system built with 
 
 ## 1. Project Overview
 
-This system automates competitive market research, pricing analysis, SWOT/7P synthesis, and GTM strategy drafting for a given market brief. It produces structured JSON artifacts with traceable `evidence_id` references and compiles a decision-ready Markdown report (with optional Google Docs/PDF export). The same four-agent workflow is implemented in both **CrewAI** (Python) and **n8n** (workflow JSON) for comparison.
+This system automates competitive market research, pricing analysis, SWOT/7P synthesis, and GTM strategy drafting for a given market brief. It produces structured JSON artifacts with traceable `evidence_id` references and compiles a decision-ready Markdown report, automatically checking its quality and exporting it to Google Docs and PDF. The same four-agent workflow is implemented in both **CrewAI** (Python) and **n8n** (workflow JSON) for comparison.
 
 ## 2. Problem Statement
 
@@ -172,11 +172,22 @@ GOOGLE_OAUTH_TOKEN_FILE=credentials/google_token.json
 
 ## 9. Run (CrewAI)
 
+Provide a research brief in the UI, or set one explicitly before running
+the command-line pipeline. There is no built-in market prompt:
+
 ```powershell
+$env:MARKET_BRIEF_OVERRIDE = @'
+Market: AI-powered interview preparation platforms
+Target Geography: India
+Industry: EdTech / HRTech / AI SaaS
+Target Audience: Software developers, graduates, job seekers, and experienced IT professionals
+Research Objective: Evaluate competitors, customer pain points, pricing, opportunities, and go-to-market strategy
+Market hypothesis: Personalized AI interview practice can help candidates prepare more effectively.
+'@
 uv run python run_pipeline.py
 ```
 
-Run stages individually:
+Run stages individually in the same PowerShell session after setting the brief:
 
 ```powershell
 uv run python main.py
@@ -202,11 +213,13 @@ uv run pytest -v
 uv run streamlit run app.py
 ```
 
-## 11. Google Docs Export (CrewAI)
+## 11. Google Docs and PDF Export (CrewAI)
 
 1. Enable Google Docs API + Google Drive API in Google Cloud.
 2. Create an OAuth Desktop client JSON and save as `credentials/google_oauth_client.json`.
-3. Run:
+3. Configure the OAuth file paths in `.env` if you use a different location. Each full CrewAI pipeline run or standalone Head Planner run automatically adds a readable generation time, saves a timestamped Markdown copy, checks for empty sections/fields and Markdown formatting issues, then exports a new Google Doc and timestamped PDF. Quality results are written to `outputs/report_quality.json`.
+
+To re-export the latest report manually:
 
 ```powershell
 uv run python export_docs.py
@@ -220,6 +233,9 @@ uv run python export_docs.py
 | `outputs/analysis_report.json` | Competitor/pricing/SWOT/4P-7P analysis |
 | `outputs/gtm_strategy.json` | GTM strategy |
 | `outputs/final_market_research_report.md` | Final CrewAI report |
+| `outputs/final_market_research_report_<timestamp>.md` | Timestamped report archive |
+| `outputs/final_market_research_report_<timestamp>.pdf` | Timestamped PDF export |
+| `outputs/report_quality.json` | Empty-field and Markdown formatting checks |
 | `outputs/quality_report.json` | Quality checks |
 | `outputs/usage_report.json` | Token/cost usage |
 | `outputs/scenario_test_report.json` | Scenario/consistency checks |

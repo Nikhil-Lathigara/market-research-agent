@@ -21,6 +21,9 @@ task:
     INPUT DATA:
     {pipeline_data}
 
+    USER-PROVIDED MARKET BRIEF:
+    {market_brief}
+
     Create a comprehensive, professional Markdown report.
 
     Use the following sections:
@@ -32,6 +35,8 @@ task:
 
     ## 2. Research Scope and Methodology
     Explain the information available in the supplied research data.
+    Explicitly cover the market, target geography, industry, target audience,
+    research objective, and any hypothesis from the user-provided brief.
     Do not claim that additional research or verification occurred.
 
     ## 3. Market Research Findings
@@ -55,7 +60,9 @@ task:
     Do not invent missing components.
 
     ## 8. Ideal Customer Profiles
-    Summarize the target customer segments from the GTM strategy.
+    Cover every relevant customer group named in the user-provided brief.
+    If evidence is insufficient to profile a group, state the gap rather
+    than silently omitting that group or inventing details.
 
     ## 9. Positioning and Value Proposition
     Present the recommended positioning, differentiators, and value proposition.
@@ -86,12 +93,27 @@ task:
     Identify missing information, unsupported claims, uncertain pricing,
     and any important evidence gaps.
 
+    ## 17. Market Hypothesis Assessment
+    Include this section when the user-provided brief contains a hypothesis.
+    Restate it briefly, assess whether the supplied evidence supports it,
+    partially supports it, or does not establish it, and identify what
+    additional validation is needed. Do not treat competitor features or
+    pricing as proof of customer demand or willingness to pay.
+
     STRICT RULES:
+    - Treat the user-provided market brief as the source of truth for
+      market scope, geography, industry, audience, objectives, and hypotheses.
+    - Do not substitute assumptions from another market or a default brief.
     - Treat the supplied JSON files as the source of truth for this report.
     - Do not invent statistics, market sizes, competitor details, prices,
       citations, or source URLs.
     - Preserve the distinction between facts, estimates, assumptions,
       and strategic recommendations.
+    - Support factual claims with relevant evidence IDs from the inputs.
+      Label unsupported proposals as recommendations or hypotheses.
+    - Do not claim customer demand, preference, willingness to pay,
+      product viability, or competitive superiority without direct
+      supporting evidence.
     - Keep source URLs attached to the findings they support wherever possible.
     - If the inputs disagree, explicitly flag the disagreement instead of
       silently choosing one version.

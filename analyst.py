@@ -8,6 +8,7 @@ from crewai import Agent, Crew, LLM, Process, Task
 from dotenv import load_dotenv
 
 from tools.prompt_loader import load_prompt_config
+from tools.market_brief import require_market_brief
 from tools.usage_tracker import record_agent_usage
 
 load_dotenv()
@@ -39,6 +40,7 @@ if not INPUT_FILE.exists():
 research_data = json.loads(
     INPUT_FILE.read_text(encoding="utf-8")
 )
+market_brief = require_market_brief(research_data.get("market_brief"))
 
 research_json = json.dumps(
     research_data,
@@ -121,7 +123,10 @@ crew = Crew(
 )
 
 result = crew.kickoff(
-    inputs={"research_data": research_json}
+    inputs={
+        "research_data": research_json,
+        "market_brief": market_brief,
+    }
 )
 
 duration_seconds = round(

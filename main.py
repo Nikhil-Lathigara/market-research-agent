@@ -11,6 +11,7 @@ from crewai_tools import MCPServerAdapter
 from mcp import StdioServerParameters
 
 from tools.prompt_loader import load_prompt_config
+from tools.market_brief import require_market_brief
 from tools.usage_tracker import record_agent_usage
 
 load_dotenv()
@@ -42,10 +43,7 @@ server_params = StdioServerParameters(
 
 # Load prompts & brief from prompts/research.yaml
 prompt_cfg = load_prompt_config("research")
-KNOWN_COMPETITORS = prompt_cfg.get("known_competitors", [])
-MARKET_BRIEF = prompt_cfg["market_brief"].format(
-    known_competitors=json.dumps(KNOWN_COMPETITORS)
-)
+active_brief = require_market_brief(os.getenv("MARKET_BRIEF_OVERRIDE"))
 
 # --------------------------------------------------
 # 2. Research Agent & Task from prompts/research.yaml
@@ -109,8 +107,6 @@ with MCPServerAdapter(server_params) as mcp_tools:
         process=Process.sequential,
         verbose=True,
     )
-
-    active_brief = os.getenv("MARKET_BRIEF_OVERRIDE", "").strip() or MARKET_BRIEF
 
     result = crew.kickoff(
         inputs={"market_brief": active_brief}
@@ -272,6 +268,7 @@ try:
     generated_at = datetime.now(timezone.utc).isoformat()
 
     parsed_output["research_timestamp"] = generated_at
+    parsed_output["market_brief"] = active_brief
 
     metrics = calculate_research_metrics(parsed_output)
 

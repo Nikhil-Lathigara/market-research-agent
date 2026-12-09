@@ -7,6 +7,8 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from report_quality import get_readable_report_timestamp, get_report_timestamp
+
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -54,6 +56,10 @@ def parse_markdown_blocks(markdown_text: str) -> list[dict[str, Any]]:
             i += 1
             continue
 
+        if re.fullmatch(r"<!--.*?-->", line.strip()):
+            i += 1
+            continue
+
         heading_match = re.match(r"^(#{1,3})\s+(.*)$", line)
         if heading_match:
             level = len(heading_match.group(1))
@@ -75,7 +81,23 @@ def parse_markdown_blocks(markdown_text: str) -> list[dict[str, Any]]:
 
         bullet_match = re.match(r"^\s*[-*]\s+(.*)$", line)
         if bullet_match:
-            blocks.append({"type": "bullet", "text": bullet_match.group(1).strip()})
+            indent = len(line) - len(line.lstrip(" "))
+            blocks.append({
+                "type": "bullet",
+                "text": bullet_match.group(1).strip(),
+                "indent_level": indent // 2,
+            })
+            i += 1
+            continue
+
+        numbered_match = re.match(r"^\s*\d+[.)]\s+(.*)$", line)
+        if numbered_match:
+            indent = len(line) - len(line.lstrip(" "))
+            blocks.append({
+                "type": "number",
+                "text": numbered_match.group(1).strip(),
+                "indent_level": indent // 2,
+            })
             i += 1
             continue
 
@@ -83,6 +105,68 @@ def parse_markdown_blocks(markdown_text: str) -> list[dict[str, Any]]:
         i += 1
 
     return blocks
+
+
+def parse_inline_markdown(text: str) -> tuple[str, list[dict[str, Any]]]:
+    """Remove common Markdown markers and return text plus formatting spans."""
+    clean_parts: list[str] = []
+    spans: list[dict[str, Any]] = []
+    cursor = 0
+    clean_length = 0
+
+    pattern = re.compile(
+        r"\*\*\*([^*]+)\*\*\*"
+        r"|\*\*([^*]+)\*\*"
+        r"|__([^_]+)__"
+        r"|\*([^*]+)\*"
+        r"|_([^_]+)_"
+        r"|\[([^\]]+)\]\(([^)]+)\)"
+        r"|<(https?://[^>]+)>"
+        r"|(?<![\w])(https?://[^\s]+)"
+    )
+
+    for match in pattern.finditer(text):
+        preceding = text[cursor:match.start()]
+        clean_parts.append(preceding)
+        clean_length += len(preceding)
+
+        if match.group(1) is not None:
+            value = match.group(1)
+            style = {"bold": True, "italic": True}
+        elif match.group(2) is not None:
+            value = match.group(2)
+            style = {"bold": True}
+        elif match.group(3) is not None:
+            value = match.group(3)
+            style = {"bold": True}
+        elif match.group(4) is not None:
+            value = match.group(4)
+            style = {"italic": True}
+        elif match.group(5) is not None:
+            value = match.group(5)
+            style = {"italic": True}
+        elif match.group(6) is not None:
+            value = match.group(6)
+            style = {"link": match.group(7)}
+        elif match.group(8) is not None:
+            value = match.group(8)
+            style = {"link": match.group(8)}
+        else:
+            value = match.group(9)
+            style = {"link": match.group(9)}
+
+        start = clean_length
+        clean_parts.append(value)
+        clean_length += len(value)
+        spans.append({
+            "start": start,
+            "end": start + len(value),
+            **style,
+        })
+        cursor = match.end()
+
+    clean_parts.append(text[cursor:])
+    return "".join(clean_parts), spans
 
 
 def build_google_docs_requests(markdown_text: str) -> list[dict[str, Any]]:
@@ -100,14 +184,35 @@ def build_google_docs_requests(markdown_text: str) -> list[dict[str, Any]]:
     for block in blocks:
         btype = block["type"]
         if btype == "table":
-            # Render table rows as structured tab-separated lines for reliable API insertion
-            lines = [" | ".join(row) for row in block["rows"]]
+            # A tab-separated table remains compact and printable across Google Docs/PDF exports.
+            lines: list[str] = []
+            for row in block["rows"]:
+                clean_row: list[str] = []
+                for cell in row:
+                    clean_cell, _ = parse_inline_markdown(cell)
+                    clean_row.append(clean_cell)
+                lines.append("\t|\t".join(clean_row))
             text = "\n".join(lines) + "\n\n"
-            requests.append({"insertText": {"location": {"index": cursor}, "text": text}})
+            start_idx = cursor
+            requests.append({"insertText": {"location": {"index": start_idx}, "text": text}})
+
+            first_line_length = len(lines[0])
+            if first_line_length:
+                requests.append({
+                    "updateTextStyle": {
+                        "range": {
+                            "startIndex": start_idx,
+                            "endIndex": start_idx + first_line_length,
+                        },
+                        "textStyle": {"bold": True},
+                        "fields": "bold",
+                    }
+                })
             cursor += len(text)
             continue
 
-        text = block["text"] + "\n"
+        text, inline_spans = parse_inline_markdown(block["text"])
+        text += "\n"
         start_idx = cursor
         end_idx = cursor + len(text)
         requests.append({"insertText": {"location": {"index": start_idx}, "text": text}})
@@ -121,13 +226,55 @@ def build_google_docs_requests(markdown_text: str) -> list[dict[str, Any]]:
                     "fields": "namedStyleType",
                 }
             })
-        elif btype == "bullet":
+        elif btype in {"bullet", "number"}:
+            indent_level = block.get("indent_level", 0)
+            bullet_preset = (
+                "NUMBERED_DIGIT_ALPHA_ROMAN"
+                if btype == "number"
+                else "BULLET_DISC_CIRCLE_SQUARE"
+            )
             requests.append({
                 "createParagraphBullets": {
                     "range": {"startIndex": start_idx, "endIndex": end_idx},
-                    "bulletPreset": "BULLET_DISC_CIRCLE_SQUARE",
+                    "bulletPreset": bullet_preset,
                 }
             })
+            if indent_level:
+                requests.append({
+                    "updateParagraphStyle": {
+                        "range": {"startIndex": start_idx, "endIndex": end_idx},
+                        "paragraphStyle": {
+                            "indentStart": {
+                                "magnitude": 36 * indent_level,
+                                "unit": "PT",
+                            }
+                        },
+                        "fields": "indentStart",
+                    }
+                })
+
+        for span in inline_spans:
+            text_style: dict[str, Any] = {}
+            fields: list[str] = []
+            if span.get("bold"):
+                text_style["bold"] = True
+                fields.append("bold")
+            if span.get("italic"):
+                text_style["italic"] = True
+                fields.append("italic")
+            if span.get("link"):
+                text_style["link"] = {"url": span["link"]}
+                fields.append("link")
+            if text_style:
+                span_start = start_idx + span["start"]
+                span_end = start_idx + span["end"]
+                requests.append({
+                    "updateTextStyle": {
+                        "range": {"startIndex": span_start, "endIndex": span_end},
+                        "textStyle": text_style,
+                        "fields": ",".join(fields),
+                    }
+                })
 
         cursor = end_idx
 
@@ -148,7 +295,7 @@ def export_markdown_to_google_docs(
     report_path: Path | None = None,
     export_report_path: Path | None = None,
     title: str = "Market Research and Go-to-Market Plan",
-    export_pdf: bool = False,
+    export_pdf: bool = True,
 ) -> dict[str, Any]:
     """Export the final Markdown report to Google Docs using OAuth credentials.
 
@@ -225,11 +372,19 @@ def export_markdown_to_google_docs(
     token_file.parent.mkdir(parents=True, exist_ok=True)
     token_file.write_text(creds.to_json(), encoding="utf-8")
 
+    markdown_text = src_path.read_text(encoding="utf-8")
+    generated_at = get_report_timestamp(markdown_text) or datetime.now().astimezone()
+    readable_timestamp = (
+        get_readable_report_timestamp(markdown_text)
+        or generated_at.strftime("%B %d, %Y at %I:%M %p %Z").strip()
+    )
+
     docs_service = build("docs", "v1", credentials=creds)
-    doc = docs_service.documents().create(body={"title": title}).execute()
+    doc = docs_service.documents().create(
+        body={"title": f"{title} - {readable_timestamp}"}
+    ).execute()
     doc_id = doc["documentId"]
 
-    markdown_text = src_path.read_text(encoding="utf-8")
     requests = build_google_docs_requests(markdown_text)
     if requests:
         docs_service.documents().batchUpdate(
@@ -244,7 +399,8 @@ def export_markdown_to_google_docs(
             fileId=doc_id,
             mimeType="application/pdf",
         ).execute()
-        pdf_path = OUTPUT_DIR / "final_market_research_report.pdf"
+        timestamp = generated_at.strftime("%Y%m%d_%H%M%S_%f")
+        pdf_path = OUTPUT_DIR / f"final_market_research_report_{timestamp}.pdf"
         pdf_path.write_bytes(pdf_bytes)
         pdf_output_path = str(pdf_path)
 

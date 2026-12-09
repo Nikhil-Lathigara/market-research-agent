@@ -73,12 +73,50 @@ def test_run_stage_fails_after_exhausting_retries(monkeypatch, tmp_path):
     assert sleep_calls == [2, 4]
 
 
+def test_run_stage_logs_subprocess_stderr_on_failure(monkeypatch, tmp_path):
+    _patch_pipeline_dirs(monkeypatch, tmp_path)
+    stage = {"name": "Dummy Stage", "script": "dummy_stage.py", "output": "dummy.json"}
+    monkeypatch.setattr(
+        run_pipeline.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=1,
+            stderr="Traceback: validation failed",
+        ),
+    )
+    monkeypatch.setattr(run_pipeline.time, "sleep", lambda _delay: None)
+
+    with pytest.raises(RuntimeError, match="validation failed"):
+        run_pipeline.run_stage(stage, max_attempts=1)
+
+    assert "Traceback: validation failed" in (
+        run_pipeline.LOG_FILE
+    ).read_text(encoding="utf-8")
+
+
 def test_run_stage_does_not_retry_missing_script(monkeypatch, tmp_path):
     _patch_pipeline_dirs(monkeypatch, tmp_path)
     stage = {"name": "Missing Stage", "script": "does_not_exist.py", "output": "dummy.json"}
 
     with pytest.raises(FileNotFoundError):
         run_pipeline.run_stage(stage, max_attempts=3, base_delay=2)
+
+
+def test_pipeline_refuses_to_run_without_user_prompt(monkeypatch, tmp_path):
+    log_dir = tmp_path / "logs"
+    monkeypatch.setattr(run_pipeline, "LOG_DIR", log_dir)
+    monkeypatch.setattr(run_pipeline, "LOG_FILE", log_dir / "pipeline.log")
+    monkeypatch.delenv("MARKET_BRIEF_OVERRIDE", raising=False)
+    monkeypatch.setattr(
+        run_pipeline,
+        "run_stage",
+        lambda _stage: pytest.fail("Pipeline should not start without a brief"),
+    )
+
+    assert run_pipeline.main() == 1
+    assert "MARKET_BRIEF_OVERRIDE is required" in (
+        log_dir / "pipeline.log"
+    ).read_text(encoding="utf-8")
 
 
 def test_validate_stage_output_detects_missing_output(monkeypatch, tmp_path):

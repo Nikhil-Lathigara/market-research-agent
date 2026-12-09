@@ -31,7 +31,60 @@ def test_build_google_docs_requests_preserves_headings_bullets_and_tables():
     assert "HEADING_1" in styles
     assert "HEADING_2" in styles
     assert any("createParagraphBullets" in r for r in requests)
-    assert any("Val1 | Val2" in r["insertText"]["text"] for r in requests if "insertText" in r)
+    assert any("Val1\t|\tVal2" in r["insertText"]["text"] for r in requests if "insertText" in r)
+
+
+def test_build_google_docs_requests_hides_machine_readable_timestamp():
+    requests = export_docs.build_google_docs_requests(
+        "# Sample Report\n"
+        "**Generated:** December 09, 2026 at 08:35 AM UTC\n"
+        "<!-- generated_at: 2026-12-09T08:35:00+00:00 -->\n"
+    )
+
+    inserted_text = "".join(
+        request["insertText"]["text"]
+        for request in requests
+        if "insertText" in request
+    )
+    assert "Generated:" in inserted_text
+    assert "generated_at:" not in inserted_text
+
+
+def test_build_google_docs_requests_formats_inline_markdown():
+    requests = export_docs.build_google_docs_requests(
+        "**Bold label:** *Emphasis* [Website](https://example.com)\n"
+        "- **Nested item**\n"
+        "  - *Indented item*\n"
+        "1. Numbered item\n"
+    )
+
+    inserted_text = "".join(
+        request["insertText"]["text"]
+        for request in requests
+        if "insertText" in request
+    )
+    assert "**" not in inserted_text
+    assert "*" not in inserted_text
+    assert "[Website]" not in inserted_text
+
+    text_styles = [
+        request["updateTextStyle"]
+        for request in requests
+        if "updateTextStyle" in request
+    ]
+    assert any(style["textStyle"].get("bold") for style in text_styles)
+    assert any(style["textStyle"].get("italic") for style in text_styles)
+    assert any(
+        style["textStyle"].get("link", {}).get("url") == "https://example.com"
+        for style in text_styles
+    )
+
+    paragraph_bullets = [
+        request["createParagraphBullets"]
+        for request in requests
+        if "createParagraphBullets" in request
+    ]
+    assert len(paragraph_bullets) >= 3
 
 
 def test_export_skips_gracefully_when_credentials_missing(monkeypatch, tmp_path):

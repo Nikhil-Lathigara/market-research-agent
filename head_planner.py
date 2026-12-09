@@ -1,13 +1,17 @@
 import json
 import os
 import time
+from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
 from crewai import Agent, Crew, LLM, Process, Task
 
 from tools.prompt_loader import load_prompt_config
+from tools.market_brief import require_market_brief
 from tools.usage_tracker import record_agent_usage
+from report_quality import stamp_report, timestamped_report_path
+from report_finalization import finalize_report
 
 
 # --------------------------------------------------
@@ -69,12 +73,14 @@ def load_pipeline_outputs() -> dict:
     research_data = load_json_file(RESEARCH_FILE)
     analysis_data = load_json_file(ANALYSIS_FILE)
     strategy_data = load_json_file(STRATEGY_FILE)
+    market_brief = require_market_brief(research_data.get("market_brief"))
 
     print("Research output loaded.")
     print("Analysis output loaded.")
     print("GTM strategy loaded.")
 
     return {
+        "market_brief": market_brief,
         "research": research_data,
         "analysis": analysis_data,
         "strategy": strategy_data,
@@ -128,7 +134,10 @@ def main():
     )
 
     result = crew.kickoff(
-        inputs={"pipeline_data": input_json}
+        inputs={
+            "pipeline_data": input_json,
+            "market_brief": pipeline_data["market_brief"],
+        }
     )
 
     report_content = result.raw.strip()
@@ -141,12 +150,19 @@ def main():
     if not report_content:
         raise ValueError("The Head Planner returned an empty report.")
 
+    generated_at = datetime.now().astimezone()
+    report_content = stamp_report(report_content, generated_at)
+
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     REPORT_FILE.write_text(
-        report_content + "\n",
+        report_content,
         encoding="utf-8",
     )
+    archive_path = timestamped_report_path(REPORT_FILE, generated_at)
+    archive_path.write_text(report_content, encoding="utf-8")
+
+    quality_result, export_result = finalize_report(REPORT_FILE)
 
     duration = time.perf_counter() - start_time
 
@@ -161,6 +177,26 @@ def main():
     print("HEAD PLANNER COMPLETED")
     print("=" * 50)
     print(f"Final report saved to: {REPORT_FILE}")
+    print(f"Timestamped report saved to: {archive_path}")
+    if quality_result["passed"]:
+        print("Report quality check passed.")
+    else:
+        print(
+            f"WARNING: Report quality check found {quality_result['issue_count']} "
+            f"issue(s); see {REPORT_FILE.with_name('report_quality.json')}."
+        )
+        for issue in quality_result["issues"]:
+            print(
+                f"  [{issue['code']}] line {issue['line']}: {issue['message']}"
+            )
+    if export_result["status"] == "exported":
+        print(f"Google Docs export: {export_result['document_url']}")
+        print(f"PDF export: {export_result['pdf_path']}")
+    else:
+        print(
+            f"WARNING: Google Docs/PDF export {export_result['status']}: "
+            f"{export_result['message']}"
+        )
     print(f"Total duration: {duration:.2f} seconds")
 
 

@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from tools.usage_tracker import DEFAULT_USAGE_REPORT_PATH, init_usage_report
+from tools.market_brief import require_market_brief
 
 
 # --------------------------------------------------
@@ -144,11 +145,25 @@ def run_stage(
                 cwd=BASE_DIR,
                 env=stage_env,
                 check=False,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
             )
 
+            stderr_output = getattr(result, "stderr", None)
+            if stderr_output:
+                print(stderr_output, end="", flush=True)
+
             if result.returncode != 0:
+                error_details = (
+                    f"\nSubprocess stderr:\n{stderr_output.strip()[-4000:]}"
+                    if stderr_output and stderr_output.strip()
+                    else ""
+                )
                 raise RuntimeError(
                     f"{name} failed with exit code {result.returncode}"
+                    f"{error_details}"
                 )
 
             validate_stage_output(stage, started_at)
@@ -185,6 +200,12 @@ def main() -> int:
     pipeline_start = time.perf_counter()
     stage_durations = {}
     exit_status = 1
+
+    try:
+        require_market_brief(os.getenv("MARKET_BRIEF_OVERRIDE"))
+    except ValueError as error:
+        log(f"PIPELINE FAILED: {error}")
+        return exit_status
 
     log("=" * 60)
     log("MARKET RESEARCH AND GTM PIPELINE STARTED")

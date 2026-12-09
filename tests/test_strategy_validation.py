@@ -2,12 +2,15 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from validate_strategy import validate_strategy_data
+from tools.strategy_validation import validate_strategy_structure
 
 
 def sample_research():
@@ -87,13 +90,43 @@ def test_missing_required_section():
     assert "Missing section: positioning" in result["errors"]
 
 
-def test_empty_swot_category():
+def test_empty_swot_category_is_allowed_with_warning():
     strategy = sample_strategy()
     strategy["swot_analysis"]["strengths"] = []
 
     result = validate_strategy_data(strategy, sample_research())
 
-    assert any("strengths" in error for error in result["errors"])
+    assert result["errors"] == []
+    assert any("strengths" in warning for warning in result["warnings"])
+
+
+def test_runtime_structure_validation_accepts_empty_swot_categories():
+    strategy = sample_strategy()
+    strategy["swot_analysis"] = {
+        "strengths": [],
+        "weaknesses": [],
+        "opportunities": [],
+        "threats": [],
+    }
+
+    validate_strategy_structure(strategy)
+
+
+def test_invalid_swot_category_type_is_rejected():
+    strategy = sample_strategy()
+    strategy["swot_analysis"]["strengths"] = "unsupported"
+
+    result = validate_strategy_data(strategy, sample_research())
+
+    assert "SWOT category must be a list: strengths" in result["errors"]
+
+
+def test_runtime_structure_validation_rejects_non_list_swot_category():
+    strategy = sample_strategy()
+    strategy["swot_analysis"]["strengths"] = "unsupported"
+
+    with pytest.raises(ValueError, match="SWOT category must be a list: strengths"):
+        validate_strategy_structure(strategy)
 
 
 def test_missing_7p_element():

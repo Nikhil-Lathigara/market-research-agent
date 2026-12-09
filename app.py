@@ -6,15 +6,11 @@ from pathlib import Path
 
 import streamlit as st
 
+from export_docs import export_markdown_to_google_docs
+
 BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = BASE_DIR / "outputs"
 LOG_FILE = BASE_DIR / "logs" / "pipeline.log"
-
-DEFAULT_BRIEF = (
-    "Research AI-powered interview preparation platforms for software "
-    "developers in India. Investigate Hello Interview, CoPrep AI, "
-    "Final Round AI, and AceInterview (MockAI)."
-)
 
 STAGE_FILES = [
     ("1. Research Agent", OUTPUT_DIR / "research_evidence.json"),
@@ -49,9 +45,13 @@ def main() -> None:
     with st.sidebar:
         st.header("Pipeline Controls")
         brief = st.text_area(
-            "Market Research Brief",
-            value=DEFAULT_BRIEF,
+            "Research Brief",
+            value="",
             height=180,
+            placeholder=(
+                "Describe the market, target geography, industry, audience, "
+                "research objective, and any hypotheses to evaluate."
+            ),
         )
         run_clicked = st.button("Run Full Pipeline", type="primary", width="stretch")
 
@@ -136,12 +136,61 @@ def main() -> None:
         report_path = OUTPUT_DIR / "final_market_research_report.md"
         if report_path.exists():
             report_text = report_path.read_text(encoding="utf-8")
-            st.download_button(
-                "Download Final Report (.md)",
-                data=report_text,
-                file_name="final_market_research_report.md",
-                mime="text/markdown",
-            )
+            export_data = load_json_safe(OUTPUT_DIR / "export_report.json") or {}
+
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                st.download_button(
+                    "Download Markdown",
+                    data=report_text,
+                    file_name="final_market_research_report.md",
+                    mime="text/markdown",
+                    key="download_report_markdown",
+                )
+
+            pdf_path_value = export_data.get("pdf_path")
+            pdf_path = Path(pdf_path_value) if pdf_path_value else None
+            with c2:
+                if export_data.get("status") == "exported" and pdf_path and pdf_path.exists():
+                    st.download_button(
+                        "Download PDF",
+                        data=pdf_path.read_bytes(),
+                        file_name=pdf_path.name,
+                        mime="application/pdf",
+                        key="download_report_pdf",
+                    )
+                    generate_pdf = False
+                else:
+                    generate_pdf = st.button(
+                        "Generate PDF",
+                        key="generate_report_pdf",
+                        help="Export the final report to Google Docs and download the resulting PDF.",
+                    )
+
+            with c3:
+                document_url = export_data.get("document_url")
+                if export_data.get("status") == "exported" and document_url:
+                    st.link_button("Open in Google Docs", document_url)
+                    generate_doc = False
+                else:
+                    generate_doc = st.button(
+                        "Generate Google Doc",
+                        key="generate_report_google_doc",
+                        help="Create a Google Doc copy of the final report.",
+                    )
+
+            if generate_pdf or generate_doc:
+                with st.spinner("Exporting report to Google Docs and PDF..."):
+                    export_result = export_markdown_to_google_docs(
+                        report_path=report_path,
+                        export_pdf=True,
+                    )
+                if export_result.get("status") == "exported":
+                    st.success("Report exported successfully.")
+                else:
+                    st.warning(export_result.get("message", "Report export could not be completed."))
+                st.rerun()
+
             st.markdown(report_text)
         else:
             st.info("No final report found yet. Run the pipeline to generate one.")
@@ -153,14 +202,22 @@ def main() -> None:
         else:
             selected_name = st.selectbox("Select an output file", [f.name for f in output_files])
             selected_path = OUTPUT_DIR / selected_name
-            content = selected_path.read_text(encoding="utf-8", errors="replace")
+            is_pdf = selected_path.suffix.lower() == ".pdf"
+            content = (
+                selected_path.read_bytes()
+                if is_pdf
+                else selected_path.read_text(encoding="utf-8", errors="replace")
+            )
             st.download_button(
                 f"Download {selected_name}",
                 data=content,
                 file_name=selected_name,
+                mime="application/pdf" if is_pdf else None,
             )
             if selected_path.suffix == ".json":
                 st.json(load_json_safe(selected_path) or {})
+            elif is_pdf:
+                st.info("PDF file ready to download.")
             else:
                 st.text(content)
 

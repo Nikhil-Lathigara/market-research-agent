@@ -13,6 +13,9 @@ task:
   description: |
     Analyze the supplied market research JSON.
 
+    USER-PROVIDED MARKET BRIEF:
+    {market_brief}
+
     RESEARCH DATA:
     {research_data}
 
@@ -81,7 +84,7 @@ task:
     OPPORTUNITIES:
     - External market gaps and potential areas for differentiation.
     - Clearly distinguish evidence-backed findings from hypotheses.
-    - Localized INR pricing may be an opportunity, but do not claim
+    - Localized pricing may be an opportunity, but do not claim
       proven willingness to pay without supporting research.
 
     THREATS:
@@ -126,10 +129,10 @@ task:
     - Include validation_needed actions.
 
     Potential opportunities may include:
-    - Localized INR pricing.
+    - Localized pricing and payment methods.
     - Credit-based pricing.
-    - Preparation paths for Indian service companies.
-    - Preparation paths for Indian product companies.
+    - Preparation paths for relevant local service companies.
+    - Preparation paths for relevant local product companies.
     - If an opportunity is a hypothesis derived from secondary research,
       classify it as "inference", not "evidence".
     - Use "evidence" only when the supplied sources directly establish
@@ -145,7 +148,7 @@ task:
     Identify:
     - Missing primary sources.
     - Incomplete competitor pricing.
-    - Missing Indian market data.
+    - Missing target-market data.
     - Claims supported only by secondary sources.
     - Missing customer demand and willingness-to-pay evidence.
 

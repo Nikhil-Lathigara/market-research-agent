@@ -8,6 +8,8 @@ from crewai import Agent, Crew, LLM, Process, Task
 from dotenv import load_dotenv
 
 from tools.prompt_loader import load_prompt_config
+from tools.market_brief import require_market_brief
+from tools.strategy_validation import validate_strategy_structure
 from tools.usage_tracker import record_agent_usage
 
 load_dotenv()
@@ -42,6 +44,7 @@ for file_path in [RESEARCH_FILE, ANALYSIS_FILE]:
 research_data = json.loads(
     RESEARCH_FILE.read_text(encoding="utf-8")
 )
+market_brief = require_market_brief(research_data.get("market_brief"))
 
 analysis_data = json.loads(
     ANALYSIS_FILE.read_text(encoding="utf-8")
@@ -49,6 +52,7 @@ analysis_data = json.loads(
 
 # Combine both inputs without discarding their original structure.
 input_data = {
+    "market_brief": market_brief,
     "research": research_data,
     "analysis": analysis_data,
 }
@@ -64,106 +68,6 @@ llm = LLM(
     api_key=api_key,
     temperature=0.2,
 )
-
-def validate_strategy_structure(strategy: dict):
-    """Check that all mandatory GTM sections exist."""
-
-    required_sections = [
-        "ideal_customer_profiles",
-        "positioning",
-        "messaging_framework",
-        "channel_strategy",
-        "swot_analysis",
-        "marketing_mix_7p",
-        "pricing_strategy",
-        "launch_plan",
-        "measurement_framework",
-        "risks_and_mitigations",
-        "experiments",
-        "evidence_limitations",
-    ]
-
-    missing_sections = [
-        section
-        for section in required_sections
-        if section not in strategy
-    ]
-
-    if missing_sections:
-        raise ValueError(
-            "Strategy output is missing sections: "
-            + ", ".join(missing_sections)
-        )
-
-    # Validate SWOT categories.
-    swot = strategy["swot_analysis"]
-
-    for category in [
-        "strengths",
-        "weaknesses",
-        "opportunities",
-        "threats",
-    ]:
-        if not isinstance(swot.get(category), list) or not swot[category]:
-            raise ValueError(
-                f"SWOT category is missing or empty: {category}"
-            )
-
-    # Validate all seven marketing mix elements.
-    marketing_mix = strategy["marketing_mix_7p"]
-
-    required_7p = [
-        "product",
-        "price",
-        "place",
-        "promotion",
-        "people",
-        "process",
-        "physical_evidence",
-    ]
-
-    missing_7p = [
-        item for item in required_7p
-        if not isinstance(marketing_mix.get(item), dict)
-    ]
-
-    if missing_7p:
-        raise ValueError(
-            "Missing 7P marketing elements: "
-            + ", ".join(missing_7p)
-        )
-
-    # Validate four launch phases.
-    if len(strategy["launch_plan"]) < 4:
-        raise ValueError(
-            "Launch plan must contain at least four phases."
-        )
-
-    # Validate all six funnel stages.
-    required_stages = {
-        "awareness",
-        "acquisition",
-        "activation",
-        "engagement",
-        "conversion",
-        "retention",
-    }
-
-    actual_stages = {
-        item.get("funnel_stage", "").strip().lower()
-        for item in strategy["measurement_framework"]
-        if isinstance(item, dict)
-    }
-
-    missing_stages = required_stages - actual_stages
-
-    if missing_stages:
-        raise ValueError(
-            "Missing KPI funnel stages: "
-            + ", ".join(sorted(missing_stages))
-        )
-
-    print("Strategy structure validation passed.")
 
 # --------------------------------------------------
 # 2. Strategy Agent & Task from prompts/strategy.yaml
@@ -201,7 +105,10 @@ crew = Crew(
 )
 
 result = crew.kickoff(
-    inputs={"input_data": input_json}
+    inputs={
+        "input_data": input_json,
+        "market_brief": market_brief,
+    }
 )
 
 duration_seconds = round(
@@ -263,14 +170,16 @@ try:
 
     print(f"\nGTM strategy saved to: {OUTPUT_FILE}")
 
-except json.JSONDecodeError:
+except json.JSONDecodeError as error:
     RAW_OUTPUT_FILE.write_text(
         raw_output,
         encoding="utf-8",
     )
 
-    print("\nThe model did not return valid JSON.")
-    print(f"Raw output saved to: {RAW_OUTPUT_FILE}")
+    raise ValueError(
+        f"Strategy Agent returned invalid JSON: {error}. "
+        f"Raw output saved to: {RAW_OUTPUT_FILE}"
+    ) from error
 
 print(f"Strategy generation duration: {duration_seconds} seconds")
 print("Strategy Agent finished.")
