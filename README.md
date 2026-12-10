@@ -120,7 +120,8 @@ market-research-agent/
 ├── analyst.py                      # Analysis agent
 ├── strategy.py                     # Strategy agent
 ├── head_planner.py                 # Head planner agent
-├── app.py                          # Streamlit UI
+├── app.py                          # Vercel FastAPI entrypoint
+├── streamlit_app.py                # Streamlit UI
 ├── mcp_server.py                   # FastMCP tools
 ├── quality_evaluation.py           # Report quality evaluation
 ├── export_docs.py                  # Google Docs/PDF export
@@ -210,7 +211,7 @@ uv run pytest -v
 ## 10. Streamlit Demo
 
 ```powershell
-uv run streamlit run app.py
+uv run streamlit run streamlit_app.py
 ```
 
 ## 11. Google Docs and PDF Export (CrewAI)

@@ -1,0 +1,13 @@
+.git
+.venv
+.crewai
+.pytest_cache
+credentials
+logs
+outputs
+screenshots
+tests
+n8n
+docs
+*.pdf
+uv.lock
