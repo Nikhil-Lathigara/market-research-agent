@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 import streamlit as st
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 
 from export_docs import export_markdown_to_google_docs
 
@@ -18,6 +20,42 @@ STAGE_FILES = [
     ("3. Strategy Agent", OUTPUT_DIR / "gtm_strategy.json"),
     ("4. Head Planner Agent", OUTPUT_DIR / "final_market_research_report.md"),
 ]
+
+
+app = FastAPI(title="Market Research & GTM Agent")
+
+
+@app.get("/", response_class=HTMLResponse)
+def index() -> HTMLResponse:
+    completed = sum(path.exists() for _, path in STAGE_FILES)
+    return HTMLResponse(
+        content=f"""
+        <!doctype html>
+        <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Market Research &amp; GTM Agent</title>
+          </head>
+          <body style="font-family:system-ui;max-width:720px;margin:64px auto;padding:0 24px">
+            <h1>Market Research &amp; GTM Agent</h1>
+            <p>API status: ready</p>
+            <p>Pipeline stages with output: {completed}/4</p>
+            <p>Run the full Streamlit interface locally:</p>
+            <pre>uv run streamlit run app.py</pre>
+          </body>
+        </html>
+        """
+    )
+
+
+@app.get("/api/status")
+def status() -> dict:
+    return {
+        "status": "ready",
+        "completed_stages": sum(path.exists() for _, path in STAGE_FILES),
+        "total_stages": len(STAGE_FILES),
+    }
 
 
 def load_json_safe(path: Path) -> dict | None:
