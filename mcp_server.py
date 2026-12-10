@@ -80,29 +80,66 @@ def search_web(query: str) -> list[dict[str, str]]:
 
     api_key = os.getenv("SERPAPI_API_KEY")
 
+    def _ddg_fallback(q: str) -> list[dict[str, str]]:
+        try:
+            with httpx.Client(timeout=20.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
+                r = client.get("https://html.duckduckgo.com/html/", params={"q": q})
+                r.raise_for_status()
+            soup = BeautifulSoup(r.text, "html.parser")
+            out = []
+            for a in soup.select('.result__a')[:5]:
+                href = a.get('href','')
+                title = a.get_text(' ', strip=True)
+                snippet_el = a.find_parent(class_='result')
+                snippet = ''
+                if snippet_el:
+                    sn = snippet_el.select_one('.result__snippet')
+                    snippet = sn.get_text(' ', strip=True) if sn else ''
+                # DDG wraps URLs; extract uddg param if present
+                if 'uddg=' in href:
+                    from urllib.parse import parse_qs, urlparse as _u
+                    try:
+                        href = parse_qs(_u(href).query).get('uddg',[href])[0]
+                    except Exception:
+                        pass
+                if href.startswith('http'):
+                    out.append({"title": title, "url": href, "snippet": snippet})
+            return out or [{"error": "DuckDuckGo fallback returned no results."}]
+        except Exception as exc:
+            return [{"error": f"Fallback search failed: {type(exc).__name__}: {exc}"}]
+
     if not api_key:
-        return [{"error": "SERPAPI_API_KEY is missing from .env"}]
+        return _ddg_fallback(query)
 
     try:
         client = serpapi.Client(api_key=api_key, timeout=20)
-
         results = client.search({
             "engine": "google",
             "q": query,
             "gl": "in",
             "hl": "en",
         })
-
+        organic = results.get("organic_results", []) or []
+        if not organic:
+            # sometimes rate/empty; fallback
+            fb = _ddg_fallback(query)
+            if fb and not fb[0].get('error'):
+                return fb
         return [
             {
                 "title": item.get("title", ""),
                 "url": item.get("link", ""),
                 "snippet": item.get("snippet", ""),
             }
-            for item in results.get("organic_results", [])[:5]
-        ]
+            for item in organic[:5]
+        ] or _ddg_fallback(query)
 
     except Exception as exc:
+        msg = str(exc)
+        if '429' in msg or 'Too Many Requests' in msg or 'rate' in msg.lower():
+            fb = _ddg_fallback(query)
+            if fb and not fb[0].get('error'):
+                return fb
         return [{
             "error": f"Search failed: {type(exc).__name__}: {exc}"
         }]

@@ -57,10 +57,11 @@ docker exec n8n sh -c "wget -q -O- http://127.0.0.1:8787/health"
 ### Run from n8n Dashboard
 1. Open `http://localhost:5678`.
 2. Open **Market Research - Research Agent (MCP + Gemini)**.
-3. Confirm Gemini and Google Docs credentials are selected on the nodes.
-4. Make sure the MCP server (host) and cost helper (container) are running.
-5. Click **Execute workflow** (Manual Trigger).
-6. After a successful run, review:
+3. Open the **Research Input** node (Set node) and edit the market brief JSON (market, geography, audience, objective, hypothesis, known_competitors).
+4. Confirm Gemini and Google Docs credentials are selected on the nodes.
+5. Make sure the MCP server (host) and cost helper (container) are running.
+6. Click **Execute workflow** (Manual Trigger).
+7. After a successful run, review:
    - Google Doc link from the Docs/summary nodes
    - Execution details in n8n Executions
    - Cost report (cost tracker execution), or manually:
@@ -260,4 +261,5 @@ Sample final reports in repo (for review): `docs/final_market_research_report.md
 ## 15. Comparison
 
 See `docs/n8n-vs-crewai.md` for the CrewAI vs n8n result comparison.
+
 
