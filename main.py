@@ -1,4 +1,4 @@
-import json
+﻿import json
 import os
 import sys
 import time
@@ -37,7 +37,7 @@ llm = LLM(
 
 server_params = StdioServerParameters(
     command=sys.executable,
-    args=[str(BASE_DIR / "mcp_server.py")],
+    args=[str(BASE_DIR / "tools" / "mcp_server.py")],
     env=os.environ.copy(),
 )
 
@@ -328,3 +328,4 @@ except (json.JSONDecodeError, ValueError, TypeError) as exc:
 
 print(f"\nResearch duration: {elapsed_seconds} seconds")
 print("\nResearch workflow completed.")
+

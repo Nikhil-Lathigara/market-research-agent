@@ -1,4 +1,4 @@
-import json
+﻿import json
 import sys
 from pathlib import Path
 
@@ -6,7 +6,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import report_finalization
+import tools.report_finalization as report_finalization
 
 
 def test_finalization_checks_and_exports_report(monkeypatch, tmp_path):
@@ -37,3 +37,4 @@ def test_finalization_checks_and_exports_report(monkeypatch, tmp_path):
     assert saved_quality == quality_result
     assert export_result["status"] == "exported"
     assert export_calls == [{"report_path": report_path, "export_pdf": True}]
+

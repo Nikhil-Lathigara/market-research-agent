@@ -1,4 +1,4 @@
-import sys
+﻿import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -6,7 +6,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from report_quality import (
+from tools.report_quality import (
     analyze_markdown_report,
     get_readable_report_timestamp,
     get_report_timestamp,
@@ -77,3 +77,4 @@ def test_valid_report_has_no_quality_issues():
         "issue_count": 0,
         "issues": [],
     }
+

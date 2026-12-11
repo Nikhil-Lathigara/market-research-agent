@@ -27,7 +27,7 @@ Product teams often spend days manually collecting sources, comparing competitor
 ### Setup (one-time)
 1. Start the MCP server on your machine:
 ```powershell
-uv run python mcp_server.py --transport streamable-http
+uv run python tools/mcp_server.py --transport streamable-http
 ```
 The n8n MCP nodes call `http://host.docker.internal:8000/mcp`.
 
@@ -82,8 +82,8 @@ Market Brief
   -> Strategy Agent (strategy.py)         -> outputs/gtm_strategy.json
   -> Head Planner Agent (head_planner.py) -> outputs/final_market_research_report.md
 
-MCP server (mcp_server.py): search_web, validate_url, fetch_webpage
-Quality/exports: quality_evaluation.py, tools/usage_tracker.py, export_docs.py
+MCP server (tools/mcp_server.py): search_web, validate_url, fetch_webpage
+Quality/exports: tools/quality_evaluation.py, tools/usage_tracker.py, tools/export_docs.py
 ```
 
 ## 5. Agent Responsibilities
@@ -120,28 +120,32 @@ market-research-agent/
 ├── main.py                         # Research agent
 ├── analyst.py                      # Analysis agent
 ├── strategy.py                     # Strategy agent
-├── head_planner.py                 # Head planner agent
+├── head_planner.py                 # Head planner / final report agent
 ├── app.py                          # Vercel FastAPI entrypoint
 ├── streamlit_app.py                # Streamlit UI
-├── mcp_server.py                   # FastMCP tools
-├── quality_evaluation.py           # Report quality evaluation
-├── export_docs.py                  # Google Docs/PDF export
-├── prompts/
-│   ├── analyst.yaml
-│   ├── head_planner.yaml
+├── prompts/                        # Agent prompt YAMLs
 │   ├── research.yaml
-│   └── strategy.yaml
-├── tools/
-│   ├── prompt_loader.py
-│   ├── usage_tracker.py
-│   └── scenario_evaluator.py
+│   ├── analyst.yaml
+│   ├── strategy.yaml
+│   └── head_planner.yaml
+├── tools/                          # All tool/util modules
+│   ├── mcp_server.py               # FastMCP tools (search/validate/fetch)
+│   ├── export_docs.py              # Google Docs/PDF export
+│   ├── quality_evaluation.py       # Report quality evaluation
+│   ├── report_quality.py           # Report quality checks
+│   ├── report_finalization.py      # Final report assembly
+│   ├── prompt_loader.py            # Prompt YAML loader
+│   ├── market_brief.py             # Market brief input/validation
+│   ├── usage_tracker.py            # Token/cost tracking
+│   ├── strategy_validation.py      # Strategy validation
+│   └── scenario_evaluator.py       # Scenario evaluation
 ├── src/
 │   └── market_research_agent/
 │       └── __init__.py
-├── tests/                          # Unit tests and validation scripts
+├── tests/                          # Pytest tests and validation scripts
 ├── docs/                           # Reports and implementation comparisons
-├── outputs/                        # Generated reports and artifacts
-├── n8n/
+├── outputs/                        # Generated reports and artifacts (local)
+├── n8n/                            # n8n workflow exports + cost/error helpers
 │   ├── market_research_pipeline.json
 │   ├── cost_tracker_workflow.json
 │   ├── error_handler_workflow.json
@@ -149,10 +153,9 @@ market-research-agent/
 │   ├── cost_server.js
 │   ├── cost_tracker.js
 │   └── n8n_final_report.md
-├── credentials/                    # Local OAuth credentials
+├── credentials/                    # Local OAuth credentials (gitignored)
 ├── logs/
-├── screenshots/
-└── capstoneprojectproblemstatement.pdf
+└── screenshots/
 ```
 
 ## 8. Installation
@@ -204,7 +207,7 @@ Quality/validation:
 uv run python tests/validate_research.py
 uv run python tests/validate_analysis.py
 uv run python tests/validate_strategy.py
-uv run python quality_evaluation.py
+uv run python tools/quality_evaluation.py
 uv run python tools/scenario_evaluator.py
 uv run pytest -v
 ```
@@ -224,7 +227,7 @@ uv run streamlit run streamlit_app.py
 To re-export the latest report manually:
 
 ```powershell
-uv run python export_docs.py
+uv run python tools/export_docs.py
 ```
 
 ## 12. Outputs
@@ -255,11 +258,12 @@ Sample final reports in repo (for review): `docs/final_market_research_report.md
 
 - **Missing API keys:** check `.env` (`GEMINI_API_KEY`, `SERPAPI_API_KEY`).
 - **Stale output / stage failure:** check `logs/pipeline.log` and `outputs/*_raw.txt`.
-- **n8n MCP errors:** ensure `uv run python mcp_server.py --transport streamable-http` is running and reachable from Docker.
+- **n8n MCP errors:** ensure `uv run python tools/mcp_server.py --transport streamable-http` is running and reachable from Docker.
 - **n8n cost tracker missing:** restart cost helper in the n8n container and check `http://127.0.0.1:8787/health`.
 
 ## 15. Comparison
 
 See `docs/n8n-vs-crewai.md` for the CrewAI vs n8n result comparison.
+
 
 

@@ -1,8 +1,8 @@
-import json
+﻿import json
 from pathlib import Path
 
-from export_docs import export_markdown_to_google_docs
-from report_quality import analyze_markdown_report
+from tools.export_docs import export_markdown_to_google_docs
+from tools.report_quality import analyze_markdown_report
 
 
 def finalize_report(report_path: Path) -> tuple[dict, dict]:
@@ -20,3 +20,4 @@ def finalize_report(report_path: Path) -> tuple[dict, dict]:
         export_pdf=True,
     )
     return quality_result, export_result
+

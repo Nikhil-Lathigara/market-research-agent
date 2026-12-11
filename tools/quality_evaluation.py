@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import json
 import re
 from datetime import datetime, timezone
@@ -12,7 +12,7 @@ import httpx
 # CONFIGURATION
 # ============================================================
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = BASE_DIR / "outputs"
 
 RESEARCH_FILE = OUTPUT_DIR / "research_evidence.json"

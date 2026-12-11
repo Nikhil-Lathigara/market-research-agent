@@ -1,4 +1,4 @@
-import json
+﻿import json
 import sys
 from pathlib import Path
 
@@ -6,7 +6,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import export_docs
+import tools.export_docs as export_docs
 
 
 def test_build_google_docs_requests_preserves_headings_bullets_and_tables():
@@ -105,3 +105,4 @@ def test_export_skips_gracefully_when_credentials_missing(monkeypatch, tmp_path)
     assert saved["status"] == "skipped_missing_credentials"
     assert saved["document_url"] is None
     assert "Google OAuth credentials not found" in result["message"]
+

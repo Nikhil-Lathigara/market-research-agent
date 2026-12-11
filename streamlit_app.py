@@ -1,4 +1,4 @@
-import json
+﻿import json
 import os
 import subprocess
 import sys
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from export_docs import export_markdown_to_google_docs
+from tools.export_docs import export_markdown_to_google_docs
 
 BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = BASE_DIR / "outputs"
@@ -32,13 +32,13 @@ def load_json_safe(path: Path) -> dict | None:
 def main() -> None:
     st.set_page_config(
         page_title="Market Research & GTM Agent",
-        page_icon="📊",
+        page_icon="ðŸ“Š",
         layout="wide",
     )
 
     st.title("Multi-Agent Market Research & GTM Planner (CrewAI)")
     st.caption(
-        "Reuses the 4-agent CrewAI pipeline (Research → Analyst → Strategy → Head Planner) "
+        "Reuses the 4-agent CrewAI pipeline (Research â†’ Analyst â†’ Strategy â†’ Head Planner) "
         "with MCP/SerpAPI tools, retries, and token/cost tracking."
     )
 
@@ -58,7 +58,7 @@ def main() -> None:
         st.divider()
         st.subheader("Stage Outputs")
         for label, path in STAGE_FILES:
-            status_icon = "✅" if path.exists() else "⏳"
+            status_icon = "âœ…" if path.exists() else "â³"
             st.write(f"{status_icon} {label}")
 
     if run_clicked:
@@ -231,3 +231,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

@@ -1,4 +1,4 @@
-import json
+﻿import json
 import os
 import re
 from datetime import datetime, timezone
@@ -7,11 +7,11 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from report_quality import get_readable_report_timestamp, get_report_timestamp
+from tools.report_quality import get_readable_report_timestamp, get_report_timestamp
 
 load_dotenv()
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = BASE_DIR / "outputs"
 DEFAULT_REPORT_PATH = OUTPUT_DIR / "final_market_research_report.md"
 DEFAULT_EXPORT_REPORT_PATH = OUTPUT_DIR / "export_report.json"
@@ -26,7 +26,7 @@ SETUP_INSTRUCTIONS = (
     "Google Cloud Console with Google Docs API and Google Drive API enabled, "
     "(2) download the client secrets JSON to credentials/google_oauth_client.json "
     "(or set GOOGLE_OAUTH_CLIENT_SECRETS_FILE in .env), and (3) run "
-    "`uv run python export_docs.py` to complete the OAuth consent flow."
+    "`uv run python tools/export_docs.py` to complete the OAuth consent flow."
 )
 
 
@@ -422,3 +422,6 @@ def export_markdown_to_google_docs(
 if __name__ == "__main__":
     result = export_markdown_to_google_docs()
     print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+

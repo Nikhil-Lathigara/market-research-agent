@@ -1,4 +1,4 @@
-import json
+﻿import json
 import os
 import time
 from datetime import datetime
@@ -10,8 +10,8 @@ from crewai import Agent, Crew, LLM, Process, Task
 from tools.prompt_loader import load_prompt_config
 from tools.market_brief import require_market_brief
 from tools.usage_tracker import record_agent_usage
-from report_quality import stamp_report, timestamped_report_path
-from report_finalization import finalize_report
+from tools.report_quality import stamp_report, timestamped_report_path
+from tools.report_finalization import finalize_report
 
 
 # --------------------------------------------------
@@ -141,7 +141,7 @@ def main():
     )
 
     report_content = result.raw.strip()
-    report_content = report_content.replace("â‚¹", "₹")
+    report_content = report_content.replace("Ã¢â€šÂ¹", "â‚¹")
     report_content = report_content.replace(
         "clandestine interview assistance",
         "real-time interview assistance",
