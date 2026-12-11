@@ -229,7 +229,7 @@ def build_google_docs_requests(markdown_text: str) -> list[dict[str, Any]]:
         elif btype in {"bullet", "number"}:
             indent_level = block.get("indent_level", 0)
             bullet_preset = (
-                "NUMBERED_DIGIT_ALPHA_ROMAN"
+                "NUMBERED_DECIMAL_ALPHA_ROMAN"
                 if btype == "number"
                 else "BULLET_DISC_CIRCLE_SQUARE"
             )
@@ -422,6 +422,7 @@ def export_markdown_to_google_docs(
 if __name__ == "__main__":
     result = export_markdown_to_google_docs()
     print(json.dumps(result, indent=2, ensure_ascii=False))
+
 
 
 

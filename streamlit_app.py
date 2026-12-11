@@ -32,7 +32,7 @@ def load_json_safe(path: Path) -> dict | None:
 def main() -> None:
     st.set_page_config(
         page_title="Market Research & GTM Agent",
-        page_icon="ðŸ“Š",
+        page_icon="📊",
         layout="wide",
     )
 
