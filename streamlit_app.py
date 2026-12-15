@@ -38,7 +38,7 @@ def main() -> None:
 
     st.title("Multi-Agent Market Research & GTM Planner (CrewAI)")
     st.caption(
-        "Reuses the 4-agent CrewAI pipeline (Research â†’ Analyst â†’ Strategy â†’ Head Planner) "
+        "Reuses the 4-agent CrewAI pipeline (Research → Analyst → Strategy → Head Planner) "
         "with MCP/SerpAPI tools, retries, and token/cost tracking."
     )
 
@@ -58,7 +58,7 @@ def main() -> None:
         st.divider()
         st.subheader("Stage Outputs")
         for label, path in STAGE_FILES:
-            status_icon = "âœ…" if path.exists() else "â³"
+            status_icon = "✅" if path.exists() else "⏳"
             st.write(f"{status_icon} {label}")
 
     if run_clicked:
