@@ -36,7 +36,7 @@ def main() -> None:
         layout="wide",
     )
 
-    st.title("Multi-Agent Market Research & GTM Planner (CrewAI)")
+    st.title("Multi-Agent Market Research & GTM Planner")
     st.caption(
         "Reuses the 4-agent CrewAI pipeline (Research → Analyst → Strategy → Head Planner) "
         "with MCP/SerpAPI tools, retries, and token/cost tracking."
